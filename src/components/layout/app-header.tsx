@@ -1,12 +1,43 @@
+import Link from "next/link"
+import { Settings } from "lucide-react"
+
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
+import { Button } from "@/components/ui/button"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
+import { ChatTrigger } from "@/components/chat/chat-trigger"
+import { NavUser } from "./nav-user"
+import type { AppUser } from "@/lib/auth"
 
-export function AppHeader() {
+interface AppHeaderProps {
+  user: AppUser | null
+}
+
+export function AppHeader({ user }: AppHeaderProps) {
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
       <SidebarTrigger className="-ml-1" />
       <Separator orientation="vertical" className="mr-2 h-4" />
       <div className="flex-1" />
+      <div className="flex items-center gap-1">
+        <ChatTrigger />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button variant="ghost" size="icon" className="size-8" asChild>
+              <Link href="/settings">
+                <Settings className="size-4" />
+                <span className="sr-only">Einstellungen</span>
+              </Link>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Einstellungen</TooltipContent>
+        </Tooltip>
+        <NavUser user={user} />
+      </div>
     </header>
   )
 }

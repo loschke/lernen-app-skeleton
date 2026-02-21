@@ -9,6 +9,16 @@ export interface NavItem {
   isActive?: boolean
 }
 
+export interface ModuleItem {
+  title: string
+  url: string
+  emoji: string
+  description: string
+  badge?: string
+  /** Slug für Chat-Kontext-Dateien in content/guides/<guide>/modules/<slug>.md */
+  chatContext?: string
+}
+
 export interface NavSection {
   label: string
   items: NavItem[]

@@ -1,42 +1,28 @@
-import {
-  GraduationCap,
-  Sparkles,
-  Camera,
-  Target,
-  Settings,
-} from "lucide-react"
-import type { NavSection, NavItem } from "@/types"
+import { Settings } from "lucide-react"
+import type { NavItem, ModuleItem } from "@/types"
 
-export const navigation: NavSection[] = [
+export const primaryModules: ModuleItem[] = [
   {
-    label: "Module",
-    items: [
-      {
-        title: "Dashboard",
-        url: "/dashboard",
-        icon: GraduationCap,
-        description: "Dein Lernfortschritt",
-      },
-      {
-        title: "4K Framework",
-        url: "/module-1",
-        icon: Sparkles,
-        description: "Grundlagen der KI-Bildgenerierung",
-        badge: "Neu",
-      },
-      {
-        title: "Kamera Sandbox",
-        url: "/module-2",
-        icon: Camera,
-        description: "Experimentiere mit Kameraeinstellungen",
-      },
-      {
-        title: "Übungen",
-        url: "/module-3",
-        icon: Target,
-        description: "Praktische Aufgaben",
-      },
-    ],
+    title: "4K Framework",
+    url: "/module-1",
+    emoji: "✨",
+    description: "Grundlagen der KI-Bildgenerierung",
+    badge: "Neu",
+    chatContext: "4k-framework",
+  },
+  {
+    title: "Kamera Sandbox",
+    url: "/module-2",
+    emoji: "📸",
+    description: "Experimentiere mit Kameraeinstellungen",
+    chatContext: "kamera-sandbox",
+  },
+  {
+    title: "Übungen",
+    url: "/module-3",
+    emoji: "🎯",
+    description: "Praktische Aufgaben",
+    chatContext: "uebungen",
   },
 ]
 
