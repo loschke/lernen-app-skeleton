@@ -1,0 +1,259 @@
+# CLAUDE.md
+
+> Projektkontext für Claude Code. Dieses Dokument beschreibt Architektur, Konventionen und Hintergrund des Projekts.
+
+---
+
+## Projekt-Überblick
+
+**Repository:** `lernen-app-skeleton`
+**Zweck:** Wiederverwendbare App-Shell für die lernen.diy Lernplattform. Wird für jede neue Lern-App geklont und mit eigener Navigation/Content befüllt.
+**Aktuell:** Demo-Navigation mit Platzhalter-Inhalten der AI-Design App.
+
+### lernen.diy Plattform
+
+lernen.diy ist eine Plattform für praxisorientierte KI-Lernmodule. Jedes Modul (z.B. "AI-Design", "Prompt Engineering") läuft als eigene App auf einer Subdomain:
+
+- `lernen.diy` — Hub/Startseite (Astro, separates Repo)
+- `ai-design.lernen.diy` — Erste Lern-App (dieses Skeleton)
+- `auth.lernen.diy` — Logto OIDC (Custom Domain, kein eigener Code)
+- `assets.lernen.diy` — Cloudflare R2 Public Bucket
+
+Alle Apps teilen sich dieses Skeleton als Basis: gleiche Shell, gleiche Auth, gleiche UI-Sprache.
+
+---
+
+## Tech Stack
+
+| Komponente | Technologie                         | Hinweise                                           |
+| ---------- | ----------------------------------- | -------------------------------------------------- |
+| Framework  | **Next.js 16** (App Router)         | Immer App Router, kein Pages Router                |
+| Sprache    | **TypeScript**                      | Strict mode, keine `any` Types                     |
+| Styling    | **Tailwind CSS v4** + **shadcn/ui** | Light mode only (kein Dark Mode)                   |
+| Auth       | **Logto** (`@logto/next`)           | OIDC via `auth.lernen.diy`, Server Actions Pattern |
+| Datenbank  | **Neon** (Serverless Postgres)      | Via **Drizzle ORM**                                |
+| Storage    | **Cloudflare R2**                   | S3-kompatible API                                  |
+| AI SDK     | **Vercel AI SDK**                   | Für spätere Chat/Streaming Features                |
+| Deployment | **Vercel**                          | Ein Projekt pro Subdomain                          |
+
+---
+
+## Coding-Konventionen
+
+### TypeScript
+
+- **Strict mode** aktiv. Keine `any` Types, außer in absoluten Ausnahmen mit `// eslint-disable-next-line` und Begründung.
+- Interfaces für Props, Config-Objekte und API-Responses definieren.
+- Zod für Runtime-Validierung von externen Daten (API Responses, Form Input).
+- Utility Types (`Pick`, `Omit`, `Partial`) nutzen statt Typen zu duplizieren.
+
+### Komponenten
+
+- **Server Components** als Default. `"use client"` nur wenn nötig (Event Handler, Hooks, Browser APIs).
+- Client Components so klein wie möglich halten. Die Server Component rendert Layout und Daten, die Client Component nur den interaktiven Teil.
+- Props-Interface immer direkt über der Komponente definieren, nicht in separater Datei.
+- shadcn/ui Komponenten NICHT modifizieren. Stattdessen Wrapper-Komponenten bauen die shadcn/ui Primitives zusammensetzen.
+
+```typescript
+// ✅ Gut: Wrapper um shadcn/ui
+function AppButton({ children, ...props }: ButtonProps) {
+  return <Button variant="outline" size="sm" {...props}>{children}</Button>;
+}
+
+// ❌ Schlecht: shadcn/ui Quelldatei editieren
+```
+
+### Dateistruktur
+
+- `src/app/` — Nur Routing und Layouts. Minimale Logik.
+- `src/components/` — Wiederverwendbare UI-Komponenten.
+- `src/components/ui/` — shadcn/ui generiert. Nicht manuell ändern.
+- `src/components/layout/` — App-Shell Komponenten (Sidebar, Header etc.).
+- `src/lib/` — Utilities, DB-Client, Auth-Helper.
+- `src/config/` — Konfigurationsdateien (Navigation, App-Links). **Das sind die Dateien die pro App ausgetauscht werden.**
+- `src/types/` — Geteilte TypeScript-Definitionen.
+
+### Naming
+
+- Dateien: `kebab-case.tsx` (Next.js Konvention)
+- Komponenten: `PascalCase`
+- Funktionen/Variables: `camelCase`
+- Konstanten: `UPPER_SNAKE_CASE` nur für echte Konstanten (ENV, Magic Numbers)
+- CSS Klassen: Tailwind Utilities, keine Custom Classes außer in `globals.css`
+
+### Imports
+
+- Absolute Imports via `@/*` Alias (zeigt auf `src/`)
+- Reihenfolge: React/Next → External Libraries → Internal (`@/`) → Relative (`./`)
+- Keine Default Exports außer für Page/Layout Komponenten (Next.js Anforderung)
+
+```typescript
+// ✅ Import-Reihenfolge
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { Sparkles } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { getUser } from "@/lib/auth";
+
+import { ModuleCard } from "./module-card";
+```
+
+### Error Handling
+
+- Async Operationen immer mit try/catch.
+- User-facing Errors: Klare deutsche Fehlermeldungen, keine technischen Details.
+- Next.js `error.tsx` Boundaries in relevanten Route-Segmenten.
+- `loading.tsx` für Suspense-States in jeder Route.
+
+### Performance
+
+- Images über `next/image` mit definierten Dimensions.
+- Dynamische Imports (`next/dynamic`) für schwere Client Components.
+- Keine Client-Side Data Fetching wenn Server Components möglich.
+- `Suspense` Boundaries für granulares Streaming.
+
+---
+
+## Auth (Logto)
+
+### Pattern: Server Actions
+
+Diese App nutzt das `@logto/next` **Server Actions Pattern** für App Router. Das ist wichtig — es gibt ein älteres Pages Router Pattern das hier NICHT verwendet wird.
+
+### Kernfunktionen
+
+```typescript
+import { getLogtoContext } from "@logto/next/server-actions";  // Auth-Status prüfen
+import { signIn, signOut } from "@logto/next/server-actions";  // Login/Logout
+import { handleSignInCallback } from "@logto/next/server-actions"; // Callback
+```
+
+### Auth-Flow
+
+1. User besucht `/` (Landing Page, public)
+2. User klickt "Jetzt starten" → Redirect zu Sign-In
+3. Proxy (`proxy.ts`) prüft Session-Cookie bei `(app)` Routes
+4. Wenn keine Session: Redirect zu `auth.lernen.diy` (Logto Hosted UI)
+5. User loggt sich ein (Email OTP)
+6. Logto redirected zurück zu `/api/auth/callback`
+7. `handleSignInCallback()` tauscht Code gegen Token
+8. Session Cookie wird gesetzt
+9. User wird zu `/(app)/` weitergeleitet
+
+### Auth-Architektur
+
+- `/` → **Public** (Landing Page, kein Auth)
+- `/(app)/*` → **Protected** (Auth required, Proxy Guard)
+- `/api/auth/*` → **Public** (Auth-Endpoints müssen erreichbar sein)
+- **Dev-Bypass:** Wenn `LOGTO_APP_ID` nicht gesetzt → alles frei zugänglich
+
+### Proxy (statt Middleware)
+
+Next.js 16 hat `middleware.ts` durch `proxy.ts` ersetzt:
+- Datei: `src/proxy.ts` (im Projekt-Root oder `src/`)
+- Export: `export function proxy()` (nicht `middleware()`)
+- Runtime: Node.js (Default, besser für Auth-Checks als Edge)
+
+### User-Identität
+
+Logto liefert den User via `claims` in `getLogtoContext()`. Die `sub` Claim ist die Logto User ID und wird als Foreign Key in der lokalen Datenbank verwendet. Nie eine eigene User-ID generieren — immer `claims.sub` als Referenz nutzen.
+
+---
+
+## Datenbank (Neon + Drizzle)
+
+### Drizzle ORM Konventionen
+
+- Schema in `src/lib/db/schema.ts` definieren
+- Migrations via `drizzle-kit generate` + `drizzle-kit migrate`
+- Für schnelles Prototyping: `drizzle-kit push` (direkt Schema pushen ohne Migration)
+- Relations über Drizzle Relations API definieren, nicht raw SQL
+
+### Schema-Design
+
+- Jede Tabelle hat `id` (UUID), `createdAt`, `updatedAt`
+- User-Referenz immer über `logtoId` (text, unique), NICHT über Logto interne UUID
+- Business-Daten (Credits, Fortschritt, generierte Inhalte) liegen in der App-DB, NICHT bei Logto
+
+---
+
+## Styling
+
+### Light Mode Only
+
+Die App ist ausschließlich im Light Mode designed. **Kein Dark Mode, kein Theme Toggle.**
+
+- `globals.css` definiert nur Light-Variablen (keine `.dark` Selector)
+- Kein `next-themes`, kein ThemeProvider
+- Tailwind v4: CSS-first mit `@theme` Direktiven (kein `tailwind.config.ts`)
+
+### Farben
+
+Primärfarben werden über shadcn/ui CSS Custom Properties gesteuert. Für lernen.diy Apps:
+
+- Primary: Blau/Teal-Bereich (vertrauenswürdig, lernorientiert)
+- Akzent: Kann pro App variieren
+- Sidebar: Leicht getönter Hintergrund, nicht reinweiß
+
+### Responsive Breakpoints
+
+- Mobile: `< 768px` (Sidebar als Sheet)
+- Tablet: `768px – 1023px` (Sidebar collapsed)
+- Desktop: `≥ 1024px` (Sidebar expanded)
+
+---
+
+## Wiederverwendung (Skeleton-Workflow)
+
+Wenn eine neue App erstellt wird:
+
+1. Repository klonen
+2. `src/config/navigation.ts` — Navigation austauschen
+3. `src/config/apps.ts` — Aktive App markieren
+4. `src/app/(app)/` — Route-Segmente für neue Module erstellen
+5. `.env.local` — Neue Logto App-ID, Neon DB, etc. eintragen
+6. `package.json` — Name anpassen
+7. Vercel — Neues Projekt, Subdomain zuweisen
+
+Die gesamte Shell (Sidebar, Header, Auth, DB-Setup) bleibt identisch.
+
+---
+
+## Next.js 16 Besonderheiten
+
+Dieses Projekt nutzt Next.js 16. Folgende Punkte sind zu beachten:
+
+- **Turbopack ist Default** — kein `--turbopack` Flag nötig bei `next dev` und `next build`
+- **`proxy.ts` statt `middleware.ts`** — Export `proxy()`, Node.js Runtime (kein Edge)
+- **Async Request APIs** — `cookies()`, `headers()`, `params`, `searchParams` sind **nur noch async** (kein synchroner Zugriff mehr!)
+- **`next lint` entfernt** — ESLint direkt über CLI aufrufen
+- **ESLint Flat Config** — `eslint.config.js` statt `.eslintrc`
+- **React 19.2** — View Transitions, `useEffectEvent`, Activity verfügbar
+- **React Compiler** — Optional aktivierbar via `reactCompiler: true` in `next.config.ts`
+- **Keine `next/legacy/image`** — Nur `next/image` verwenden
+
+---
+
+## Commands
+
+```bash
+npm run dev          # Entwicklungsserver starten (Turbopack Default)
+npm run build        # Production Build (Turbopack Default)
+npx eslint .         # ESLint (kein `next lint` in v16)
+npm run db:generate  # Drizzle Migrations generieren
+npm run db:push      # Schema direkt an DB pushen (Dev)
+npm run db:studio    # Drizzle Studio (DB Browser)
+```
+
+---
+
+## Environment
+
+Alle benötigten Environment Variables stehen in `.env.example`. Für lokale Entwicklung `.env.local` anlegen.
+
+Wichtig:
+
+- `LOGTO_COOKIE_SECRET` muss mindestens 32 Zeichen lang sein
+- `LOGTO_BASE_URL` ist `http://localhost:3000` in Dev und die Produktions-URL in Production
+- `DATABASE_URL` kommt aus dem Neon Dashboard (Connection String mit `?sslmode=require`)
