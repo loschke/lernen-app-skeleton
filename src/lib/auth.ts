@@ -6,21 +6,30 @@ export interface AppUser {
   email?: string
   name?: string
   avatar?: string
+  username?: string
 }
 
 export async function getUser(): Promise<AppUser | null> {
   try {
-    const context = await getLogtoContext(logtoConfig)
+    const context = await getLogtoContext(logtoConfig, {
+      fetchUserInfo: true,
+    })
 
-    if (!context.isAuthenticated || !context.claims) {
+    if (!context.isAuthenticated) {
       return null
     }
 
+    // userInfo enthält die vollständigen Profildaten (Name, E-Mail, Avatar)
+    // claims enthält nur die ID-Token Claims (oft nur sub)
+    const userInfo = context.userInfo
+    const claims = context.claims
+
     return {
-      id: context.claims.sub,
-      email: context.claims.email ?? undefined,
-      name: context.claims.name ?? undefined,
-      avatar: context.claims.picture ?? undefined,
+      id: claims?.sub ?? userInfo?.sub ?? "",
+      email: userInfo?.email ?? claims?.email ?? undefined,
+      name: userInfo?.name ?? claims?.name ?? undefined,
+      avatar: userInfo?.picture ?? claims?.picture ?? undefined,
+      username: userInfo?.username ?? undefined,
     }
   } catch {
     // Auth nicht konfiguriert oder Session ungültig

@@ -26,7 +26,20 @@
       "WebFetch(domain:raw.githubusercontent.com)",
       "Bash(cmd /c \"node -v\")",
       "Bash(tee:*)",
-      "Bash(ls:*)"
+      "Bash(ls:*)",
+      "Bash(git checkout:*)",
+      "Bash(echo:*)",
+      "Bash(printf:*)",
+      "Bash(python:*)",
+      "Bash(python3:*)",
+      "Bash(git -C \"C:/Users/losch/Projekte/loschke-hub/lernen-app-skeleton\" status)",
+      "Bash(git -C \"C:/Users/losch/Projekte/loschke-hub/lernen-app-skeleton\" log --oneline -5)",
+      "Bash(git -C \"C:/Users/losch/Projekte/loschke-hub/lernen-app-skeleton\" branch)",
+      "Bash(git -C \"C:/Users/losch/Projekte/loschke-hub/lernen-app-skeleton\" diff --name-status)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git -C \"C:\\\\Users\\\\losch\\\\Projekte\\\\loschke-hub\\\\lernen-app-skeleton\" log --oneline -3)",
+      "Bash(git -C \"C:\\\\Users\\\\losch\\\\Projekte\\\\loschke-hub\\\\lernen-app-skeleton\" status --short)"
     ]
   }
 }

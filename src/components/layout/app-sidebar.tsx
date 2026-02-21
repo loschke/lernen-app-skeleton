@@ -1,35 +1,45 @@
+import Image from "next/image"
+import Link from "next/link"
+
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuItem,
+  SidebarMenuButton,
   SidebarSeparator,
 } from "@/components/ui/sidebar"
-import { getUser } from "@/lib/auth"
 import { AppSwitcher } from "./app-switcher"
 import { NavModules } from "./nav-modules"
 import { NavSecondary } from "./nav-secondary"
-import { NavUser } from "./nav-user"
 
 export async function AppSidebar() {
-  const user = await getUser()
-
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <a
-              href="https://lernen.diy"
-              className="flex items-center gap-2 px-2 py-1.5 text-sm font-semibold text-foreground hover:text-primary transition-colors group-data-[collapsible=icon]:justify-center"
-            >
-              <span className="text-lg">🎓</span>
-              <span className="group-data-[collapsible=icon]:hidden">
-                lernen.diy
-              </span>
-            </a>
+            <SidebarMenuButton asChild size="lg" tooltip="Dashboard">
+              <Link href="/dashboard">
+                <Image
+                  src="/images/Signet-LernenDiy_dark.png"
+                  alt="lernen.diy"
+                  width={24}
+                  height={24}
+                  className="shrink-0"
+                  priority
+                />
+                <Image
+                  src="/images/Logo-LernenDiy_transparent-dark.png"
+                  alt="lernen.diy"
+                  width={120}
+                  height={28}
+                  className="h-6 w-auto shrink-0"
+                  priority
+                />
+              </Link>
+            </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
         <SidebarMenu>
@@ -43,13 +53,6 @@ export async function AppSidebar() {
         <NavModules />
         <NavSecondary />
       </SidebarContent>
-      <SidebarFooter>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <NavUser user={user} />
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarFooter>
     </Sidebar>
   )
 }
