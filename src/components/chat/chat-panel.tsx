@@ -169,7 +169,7 @@ function ChatPanelInner() {
   // Desktop: Inline-Panel
   if (isDesktop) {
     return (
-      <div className="w-[400px] shrink-0 border-l">
+      <div className="w-[600px] shrink-0 border-l">
         {chatContent}
       </div>
     )

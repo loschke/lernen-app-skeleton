@@ -48,7 +48,7 @@ export async function POST(req: Request) {
     model: gateway(chatConfig.model),
     system: systemPrompt,
     messages: await convertToModelMessages(messages),
-    maxTokens: chatConfig.maxTokens,
+    maxOutputTokens: chatConfig.maxTokens,
     temperature: chatConfig.temperature,
   })
 

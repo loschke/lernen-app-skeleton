@@ -40,11 +40,11 @@ export function ChatMessages({ messages, isLoading }: ChatMessagesProps) {
 function MessageBubble({ message }: { message: UIMessage }) {
   const isUser = message.role === "user"
 
-  // Extract text content from message parts or fallback to content string
+  // Extract text content from message parts
   const textContent = message.parts
     ?.filter((part): part is Extract<typeof part, { type: "text" }> => part.type === "text")
     .map((part) => part.text)
-    .join("") ?? (typeof message.content === "string" ? message.content : "")
+    .join("") ?? ""
 
   return (
     <div
