@@ -11,7 +11,6 @@ import {
   SidebarMenuButton,
   useSidebar,
 } from "@/components/ui/sidebar"
-import { Badge } from "@/components/ui/badge"
 import { primaryModules } from "@/config/navigation"
 import { cn } from "@/lib/utils"
 
@@ -22,7 +21,7 @@ export function NavModules() {
 
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>Module</SidebarGroupLabel>
+      <SidebarGroupLabel className="micro-label">Module</SidebarGroupLabel>
       <SidebarMenu>
         {primaryModules.map((item) => {
           const isActive = pathname === item.url
@@ -33,42 +32,41 @@ export function NavModules() {
               <SidebarMenuItem key={item.url}>
                 <SidebarMenuButton asChild isActive={isActive} tooltip={item.title}>
                   <Link href={item.url}>
-                    <span className="flex size-4 items-center justify-center text-base leading-none">
-                      {item.emoji}
-                    </span>
+                    <item.icon className="size-4 text-primary" />
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             )
           }
 
-          // Expanded: Card layout with emoji, title, description
+          // Expanded: Card layout with icon, title, description
           return (
             <SidebarMenuItem key={item.url}>
               <Link
                 href={item.url}
                 className={cn(
-                  "flex flex-col gap-1.5 rounded-lg border p-3 transition-all hover:bg-sidebar-accent",
+                  "flex flex-col gap-1.5 border p-3 transition-all duration-200 hover:bg-sidebar-accent hover:shadow-sm",
                   isActive
-                    ? "border-primary bg-sidebar-accent shadow-sm"
+                    ? "border-primary/40 bg-sidebar-accent shadow-sm"
                     : "border-sidebar-border hover:border-sidebar-accent-foreground/20"
                 )}
               >
                 <div className="flex items-start justify-between">
-                  <span className="flex size-8 items-center justify-center rounded-md bg-sidebar-accent text-xl leading-none">
-                    {item.emoji}
+                  <span className="flex size-8 items-center justify-center bg-sidebar-accent">
+                    <item.icon className="size-4 text-primary" />
                   </span>
                   {item.badge && (
-                    <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                      <span className="inline-block size-1 rounded-full bg-primary" />
                       {item.badge}
-                    </Badge>
+                    </span>
                   )}
                 </div>
                 <div>
                   <span
                     className={cn(
-                      "text-sm font-semibold leading-tight",
-                      isActive && "text-primary"
+                      "text-sm font-bold leading-tight tracking-tight",
+                      isActive && "text-foreground"
                     )}
                   >
                     {item.title}

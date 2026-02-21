@@ -21,8 +21,8 @@ export function AppSwitcher() {
           size="lg"
           className="bg-sidebar-accent data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
         >
-          <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground text-lg">
-            {currentApp.emoji}
+          <div className="flex aspect-square size-8 items-center justify-center bg-primary text-primary-foreground">
+            <currentApp.icon className="size-4" />
           </div>
           <div className="grid flex-1 text-left text-sm leading-tight">
             <span className="truncate font-semibold">{currentApp.name}</span>
@@ -44,7 +44,7 @@ export function AppSwitcher() {
               href={app.url}
               className="flex items-center gap-3"
             >
-              <span className="text-lg">{app.emoji}</span>
+              <app.icon className="size-4 text-primary" />
               <div className="grid text-sm leading-tight">
                 <span className="font-medium">{app.name}</span>
                 <span className="text-xs text-muted-foreground">

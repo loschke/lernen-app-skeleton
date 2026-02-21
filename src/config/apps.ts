@@ -1,23 +1,24 @@
+import { Palette, MessageSquare, Film } from "lucide-react"
 import type { AppLink } from "@/types"
 
 export const apps: AppLink[] = [
   {
     name: "AI-Design",
     url: "https://ai-design.lernen.diy",
-    emoji: "🎨",
+    icon: Palette,
     description: "KI-Bildgenerierung lernen",
     active: true,
   },
   {
     name: "Prompt Engineering",
     url: "https://prompts.lernen.diy",
-    emoji: "💬",
+    icon: MessageSquare,
     description: "Effektive Prompts schreiben",
   },
   {
     name: "AI-Video",
     url: "https://ai-video.lernen.diy",
-    emoji: "🎬",
+    icon: Film,
     description: "KI-Videos erstellen",
   },
 ]

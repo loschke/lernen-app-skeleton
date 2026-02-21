@@ -1,11 +1,18 @@
 import type { Metadata } from "next"
-import { Noto_Sans } from "next/font/google"
+import { Noto_Sans, Instrument_Serif } from "next/font/google"
 import "./globals.css"
 
 const notoSans = Noto_Sans({
   variable: "--font-noto-sans",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600", "700", "900"],
+})
+
+const instrumentSerif = Instrument_Serif({
+  variable: "--font-instrument-serif",
+  subsets: ["latin"],
+  weight: ["400"],
+  style: ["normal", "italic"],
 })
 
 export const metadata: Metadata = {
@@ -21,7 +28,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="de">
-      <body className={`${notoSans.variable} antialiased`}>{children}</body>
+      <body className={`${notoSans.variable} ${instrumentSerif.variable} antialiased`}>{children}</body>
     </html>
   )
 }

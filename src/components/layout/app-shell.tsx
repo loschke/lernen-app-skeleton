@@ -17,11 +17,16 @@ export async function AppShell({ children }: AppShellProps) {
     <SidebarProvider>
       <ChatProvider>
         <TooltipProvider>
+          {/* Viewport frame — umlaufend, dezent */}
+          <div
+            className="pointer-events-none fixed inset-0 z-50 border-[5px] border-primary"
+            aria-hidden="true"
+          />
           <AppSidebar />
           <SidebarInset>
             <AppHeader user={user} />
             <div className="flex flex-1 overflow-hidden">
-              <main className="flex-1 overflow-y-auto p-6">
+              <main className="flex-1 overflow-y-auto bg-muted/20 p-6">
                 {children}
               </main>
               <ChatPanel />

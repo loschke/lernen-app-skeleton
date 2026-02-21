@@ -12,7 +12,7 @@ export interface NavItem {
 export interface ModuleItem {
   title: string
   url: string
-  emoji: string
+  icon: LucideIcon
   description: string
   badge?: string
   /** Slug für Chat-Kontext-Dateien in content/guides/<guide>/modules/<slug>.md */
@@ -27,7 +27,7 @@ export interface NavSection {
 export interface AppLink {
   name: string
   url: string
-  emoji: string
+  icon: LucideIcon
   description: string
   active?: boolean
 }

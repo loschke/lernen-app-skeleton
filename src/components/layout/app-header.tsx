@@ -19,15 +19,15 @@ interface AppHeaderProps {
 
 export function AppHeader({ user }: AppHeaderProps) {
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
-      <SidebarTrigger className="-ml-1" />
-      <Separator orientation="vertical" className="mr-2 h-4" />
+    <header className="flex h-14 shrink-0 items-center gap-2 bg-primary px-4 text-primary-foreground">
+      <SidebarTrigger className="-ml-1 text-primary-foreground hover:bg-white/15 hover:text-primary-foreground" />
+      <Separator orientation="vertical" className="mr-2 h-4 bg-white/25" />
       <div className="flex-1" />
       <div className="flex items-center gap-1">
         <ChatTrigger />
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon" className="size-8" asChild>
+            <Button variant="ghost" size="icon" className="size-8 text-primary-foreground hover:bg-white/15 hover:text-primary-foreground" asChild>
               <Link href="/settings">
                 <Settings className="size-4" />
                 <span className="sr-only">Einstellungen</span>

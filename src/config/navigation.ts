@@ -1,11 +1,11 @@
-import { Settings } from "lucide-react"
+import { Sparkles, Camera, Target, Settings } from "lucide-react"
 import type { NavItem, ModuleItem } from "@/types"
 
 export const primaryModules: ModuleItem[] = [
   {
     title: "4K Framework",
     url: "/module-1",
-    emoji: "✨",
+    icon: Sparkles,
     description: "Grundlagen der KI-Bildgenerierung",
     badge: "Neu",
     chatContext: "4k-framework",
@@ -13,14 +13,14 @@ export const primaryModules: ModuleItem[] = [
   {
     title: "Kamera Sandbox",
     url: "/module-2",
-    emoji: "📸",
+    icon: Camera,
     description: "Experimentiere mit Kameraeinstellungen",
     chatContext: "kamera-sandbox",
   },
   {
     title: "Übungen",
     url: "/module-3",
-    emoji: "🎯",
+    icon: Target,
     description: "Praktische Aufgaben",
     chatContext: "uebungen",
   },
