@@ -70,7 +70,7 @@ function AppButton({ children, ...props }: ButtonProps) {
 - `src/components/ui/` — shadcn/ui generiert. Nicht manuell ändern.
 - `src/components/layout/` — App-Shell Komponenten (Sidebar, Header etc.).
 - `src/lib/` — Utilities, DB-Client, Auth-Helper.
-- `src/config/` — Konfigurationsdateien (Navigation, App-Links). **Das sind die Dateien die pro App ausgetauscht werden.**
+- `src/config/` — Konfigurationsdateien (Navigation, Apps, Features, Chat). **Navigation und Apps werden pro App ausgetauscht.**
 - `src/types/` — Geteilte TypeScript-Definitionen.
 
 ### Naming
@@ -126,7 +126,7 @@ Diese App nutzt das `@logto/next` **Server Actions Pattern** für App Router. Da
 ```typescript
 import { getLogtoContext } from "@logto/next/server-actions";  // Auth-Status prüfen
 import { signIn, signOut } from "@logto/next/server-actions";  // Login/Logout
-import { handleSignInCallback } from "@logto/next/server-actions"; // Callback
+import { handleSignIn } from "@logto/next/server-actions";     // Callback
 ```
 
 ### Auth-Flow
@@ -137,7 +137,7 @@ import { handleSignInCallback } from "@logto/next/server-actions"; // Callback
 4. Wenn keine Session: Redirect zu `auth.lernen.diy` (Logto Hosted UI)
 5. User loggt sich ein (Email OTP)
 6. Logto redirected zurück zu `/api/auth/callback`
-7. `handleSignInCallback()` tauscht Code gegen Token
+7. `handleSignIn()` tauscht Code gegen Token
 8. Session Cookie wird gesetzt
 9. User wird zu `/(app)/` weitergeleitet
 
@@ -158,6 +158,27 @@ Next.js 16 hat `middleware.ts` durch `proxy.ts` ersetzt:
 ### User-Identität
 
 Logto liefert den User via `claims` in `getLogtoContext()`. Die `sub` Claim ist die Logto User ID und wird als Foreign Key in der lokalen Datenbank verwendet. Nie eine eigene User-ID generieren — immer `claims.sub` als Referenz nutzen.
+
+### User-Helper (`src/lib/auth.ts`)
+
+Zwei Funktionen für unterschiedliche Performance-Anforderungen:
+
+- **`getUser()`** — Nur Token-Claims, kein HTTP-Call. Für Sidebar, Header, Auth-Guards.
+- **`getUserFull()`** — Mit `fetchUserInfo: true`, HTTP-Call zu Logto. Nur wo vollständige Profildaten nötig (z.B. Profil-Seite).
+
+### Auth-Route Error Handling
+
+`signIn()`, `signOut()` und `handleSignIn()` rufen intern Next.js `redirect()` auf, das eine Exception wirft. In try/catch-Blöcken muss der Redirect-Throw re-thrown werden:
+
+```typescript
+try {
+  await signIn(logtoConfig, { ... })
+} catch (error) {
+  // Next.js redirect() wirft mit digest-Property — re-throw
+  if (error && typeof error === "object" && "digest" in error) throw error
+  redirect("/")
+}
+```
 
 ---
 
@@ -238,13 +259,47 @@ Dieses Projekt nutzt Next.js 16. Folgende Punkte sind zu beachten:
 ## Commands
 
 ```bash
-npm run dev          # Entwicklungsserver starten (Turbopack Default)
-npm run build        # Production Build (Turbopack Default)
-npx eslint .         # ESLint (kein `next lint` in v16)
-npm run db:generate  # Drizzle Migrations generieren
-npm run db:push      # Schema direkt an DB pushen (Dev)
-npm run db:studio    # Drizzle Studio (DB Browser)
+pnpm dev             # Entwicklungsserver starten (Turbopack Default)
+pnpm build           # Production Build (Turbopack Default)
+pnpm lint            # ESLint (kein `next lint` in v16)
+pnpm db:generate     # Drizzle Migrations generieren
+pnpm db:push         # Schema direkt an DB pushen (Dev)
+pnpm db:studio       # Drizzle Studio (DB Browser)
 ```
+
+---
+
+## Feature Flags
+
+Feature Flags werden über Environment Variables in `src/config/features.ts` gesteuert:
+
+```typescript
+export const features = {
+  chat: {
+    enabled: process.env.NEXT_PUBLIC_CHAT_ENABLED !== "false",
+  },
+} as const
+```
+
+Neue Features hier hinzufügen. Default ist immer `enabled`, explizit `"false"` deaktiviert.
+
+---
+
+## Security
+
+### Headers
+
+`next.config.ts` setzt automatisch Security Headers für alle Routes:
+- `X-Frame-Options: DENY`
+- `X-Content-Type-Options: nosniff`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+
+### Chat-API Input-Validierung
+
+- **Slug-Validierung:** `moduleSlug` wird gegen `/^[a-z0-9-]+$/` geprüft (Path Traversal Prevention)
+- **Message-Limit:** Max. 50 Messages pro Request (server-seitig)
+- **Nachrichtenlänge:** Max. 2000 Zeichen pro User-Nachricht
+- **JSON-Parsing:** try/catch um `req.json()`, gibt 400 bei invalidem Body
 
 ---
 

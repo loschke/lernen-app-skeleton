@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# lernen-app-skeleton
 
-## Getting Started
+Wiederverwendbare App-Shell fuer die [lernen.diy](https://lernen.diy) Lernplattform. Wird fuer jede neue Lern-App geklont und mit eigener Navigation und Inhalten befuellt.
 
-First, run the development server:
+## Tech Stack
+
+- **Next.js 16** (App Router, Turbopack)
+- **TypeScript** (Strict Mode)
+- **Tailwind CSS v4** + **shadcn/ui** (Light Mode only)
+- **Logto** (`@logto/next`) — OIDC Auth via `auth.lernen.diy`
+- **Neon** (Serverless Postgres) + **Drizzle ORM**
+- **Vercel AI SDK** — Chat/Streaming Features
+- **Vercel** — Deployment
+
+## Quickstart
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+# 1. Repository klonen
+git clone <repo-url> meine-neue-app
+cd meine-neue-app
+
+# 2. Dependencies installieren
+pnpm install
+
+# 3. Environment konfigurieren
+cp .env.example .env.local
+# Werte in .env.local eintragen (Logto, Neon, etc.)
+
+# 4. Dev-Server starten
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Neue App erstellen
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Repository klonen
+2. `src/config/navigation.ts` — Navigation austauschen
+3. `src/config/apps.ts` — Aktive App markieren
+4. `src/app/(app)/` — Route-Segmente fuer neue Module erstellen
+5. `.env.local` — Neue Logto App-ID, Neon DB, etc. eintragen
+6. `package.json` — Name anpassen
+7. Vercel — Neues Projekt, Subdomain zuweisen
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Die gesamte Shell (Sidebar, Header, Auth, DB-Setup) bleibt identisch.
 
-## Learn More
+## Projekt-Struktur
 
-To learn more about Next.js, take a look at the following resources:
+```
+src/
+  app/              # Routing und Layouts (minimale Logik)
+    (app)/           # Protected Routes (Auth required)
+    api/auth/        # Auth-Endpoints (sign-in, callback, sign-out)
+    api/chat/        # Chat-API Route
+  components/
+    ui/              # shadcn/ui (generiert, nicht manuell aendern)
+    layout/          # App-Shell (Sidebar, Header, etc.)
+    chat/            # Chat-Panel Komponenten
+  config/            # Navigation, Apps, Features, Chat
+                     # (diese Dateien werden pro App ausgetauscht)
+  lib/               # Auth, DB, Utilities
+  types/             # Geteilte TypeScript-Definitionen
+  content/           # Statische Inhalte (Chat-Guides, Fragen)
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Commands
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+pnpm dev             # Entwicklungsserver (Turbopack)
+pnpm build           # Production Build
+pnpm db:generate     # Drizzle Migrations generieren
+pnpm db:push         # Schema direkt an DB pushen (Dev)
+pnpm db:studio       # Drizzle Studio (DB Browser)
+```
 
-## Deploy on Vercel
+## Architektur-Details
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Siehe [CLAUDE.md](./CLAUDE.md) fuer ausfuehrliche Dokumentation zu Coding-Konventionen, Auth-Flow, Datenbank-Design und Next.js 16 Besonderheiten.
