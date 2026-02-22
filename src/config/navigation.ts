@@ -1,4 +1,4 @@
-import { Sparkles, Camera, Target, Settings } from "lucide-react"
+import { Sparkles, Camera, Target, BookOpen, HelpCircle } from "lucide-react"
 import type { NavItem, ModuleItem } from "@/types"
 
 export const primaryModules: ModuleItem[] = [
@@ -28,8 +28,13 @@ export const primaryModules: ModuleItem[] = [
 
 export const secondaryNavigation: NavItem[] = [
   {
-    title: "Einstellungen",
-    url: "/settings",
-    icon: Settings,
+    title: "Dokumentation",
+    url: "/docs",
+    icon: BookOpen,
+  },
+  {
+    title: "Hilfe & FAQ",
+    url: "/help",
+    icon: HelpCircle,
   },
 ]

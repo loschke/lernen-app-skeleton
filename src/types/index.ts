@@ -9,19 +9,10 @@ export interface NavItem {
   isActive?: boolean
 }
 
-export interface ModuleItem {
-  title: string
-  url: string
-  icon: LucideIcon
+export interface ModuleItem extends NavItem {
   description: string
-  badge?: string
-  /** Slug für Chat-Kontext-Dateien in content/guides/<guide>/modules/<slug>.md */
+  /** Slug fuer Chat-Kontext-Dateien in content/guides/<guide>/modules/<slug>.md */
   chatContext?: string
-}
-
-export interface NavSection {
-  label: string
-  items: NavItem[]
 }
 
 export interface AppLink {

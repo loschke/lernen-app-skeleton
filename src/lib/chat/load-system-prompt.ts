@@ -1,6 +1,8 @@
 import fs from "fs/promises"
 import path from "path"
 
+const SLUG_PATTERN = /^[a-z0-9-]+$/
+
 export async function loadSystemPrompt(
   guidePath: string,
   moduleSlug?: string | null
@@ -15,7 +17,7 @@ export async function loadSystemPrompt(
 
   // Modul-Kontext (optional)
   let moduleContent = ""
-  if (moduleSlug) {
+  if (moduleSlug && SLUG_PATTERN.test(moduleSlug)) {
     try {
       moduleContent = await fs.readFile(
         path.join(basePath, "modules", `${moduleSlug}.md`),

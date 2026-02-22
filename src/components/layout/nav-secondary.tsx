@@ -2,8 +2,8 @@
 
 import { usePathname } from "next/navigation"
 import Link from "next/link"
-import { BookOpen, MessageSquare, HelpCircle } from "lucide-react"
 
+import { secondaryNavigation } from "@/config/navigation"
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -12,24 +12,6 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
 
-const secondaryItems = [
-  {
-    title: "Dokumentation",
-    url: "/docs",
-    icon: BookOpen,
-  },
-  {
-    title: "Community",
-    url: "/community",
-    icon: MessageSquare,
-  },
-  {
-    title: "Hilfe & FAQ",
-    url: "/help",
-    icon: HelpCircle,
-  },
-]
-
 export function NavSecondary() {
   const pathname = usePathname()
 
@@ -37,7 +19,7 @@ export function NavSecondary() {
     <SidebarGroup className="mt-auto">
       <SidebarGroupLabel>Ressourcen</SidebarGroupLabel>
       <SidebarMenu>
-        {secondaryItems.map((item) => {
+        {secondaryNavigation.map((item) => {
           const isActive = pathname === item.url
           return (
             <SidebarMenuItem key={item.url}>

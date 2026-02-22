@@ -39,7 +39,9 @@
       "Bash(git add:*)",
       "Bash(git commit:*)",
       "Bash(git -C \"C:\\\\Users\\\\losch\\\\Projekte\\\\loschke-hub\\\\lernen-app-skeleton\" log --oneline -3)",
-      "Bash(git -C \"C:\\\\Users\\\\losch\\\\Projekte\\\\loschke-hub\\\\lernen-app-skeleton\" status --short)"
+      "Bash(git -C \"C:\\\\Users\\\\losch\\\\Projekte\\\\loschke-hub\\\\lernen-app-skeleton\" status --short)",
+      "Bash(cd \"C:\\\\Users\\\\losch\\\\Projekte\\\\loschke-hub\\\\lernen-app-skeleton\" && pnpm build 2>&1)",
+      "Bash(cd C:\\\\Users\\\\losch\\\\Projekte\\\\loschke-hub\\\\lernen-app-skeleton:*)"
     ]
   }
 }

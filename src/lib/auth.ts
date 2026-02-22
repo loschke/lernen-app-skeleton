@@ -9,7 +9,37 @@ export interface AppUser {
   username?: string
 }
 
+/**
+ * Schnelle Auth-Pruefung via Token-Claims (kein HTTP-Call).
+ * Reicht fuer Sidebar, Header und Auth-Guards.
+ */
 export async function getUser(): Promise<AppUser | null> {
+  try {
+    const context = await getLogtoContext(logtoConfig)
+
+    if (!context.isAuthenticated) {
+      return null
+    }
+
+    const claims = context.claims
+
+    return {
+      id: claims?.sub ?? "",
+      email: claims?.email ?? undefined,
+      name: claims?.name ?? undefined,
+      avatar: claims?.picture ?? undefined,
+    }
+  } catch {
+    // Auth nicht konfiguriert oder Session ungueltig
+    return null
+  }
+}
+
+/**
+ * Vollstaendige User-Daten via HTTP-Call zu Logto (userInfo Endpoint).
+ * Nur verwenden wo vollstaendige Profildaten noetig sind (z.B. Profil-Seite).
+ */
+export async function getUserFull(): Promise<AppUser | null> {
   try {
     const context = await getLogtoContext(logtoConfig, {
       fetchUserInfo: true,
@@ -19,8 +49,6 @@ export async function getUser(): Promise<AppUser | null> {
       return null
     }
 
-    // userInfo enthält die vollständigen Profildaten (Name, E-Mail, Avatar)
-    // claims enthält nur die ID-Token Claims (oft nur sub)
     const userInfo = context.userInfo
     const claims = context.claims
 
@@ -32,7 +60,7 @@ export async function getUser(): Promise<AppUser | null> {
       username: userInfo?.username ?? undefined,
     }
   } catch {
-    // Auth nicht konfiguriert oder Session ungültig
+    // Auth nicht konfiguriert oder Session ungueltig
     return null
   }
 }

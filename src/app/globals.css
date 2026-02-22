@@ -93,6 +93,12 @@
    Brand Identity — RL. Design DNA
    ═══════════════════════════════════════ */
 
+/* Bold Headline Utility */
+.headline-black {
+  font-weight: 900;
+  letter-spacing: -0.025em;
+}
+
 /* Uppercase Micro Labels */
 .micro-label {
   font-size: 0.6875rem;
