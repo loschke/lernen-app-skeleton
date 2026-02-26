@@ -34,6 +34,8 @@ Alle Apps teilen sich dieses Skeleton als Basis: gleiche Shell, gleiche Auth, gl
 | Datenbank  | **Neon** (Serverless Postgres)      | Via **Drizzle ORM**                                |
 | Storage    | **Cloudflare R2**                   | S3-kompatible API                                  |
 | AI SDK     | **Vercel AI SDK**                   | Für spätere Chat/Streaming Features                |
+| Markdown   | **Streamdown** + Plugins            | Streaming-optimiert, ersetzt react-markdown         |
+| AI Components | **Vercel AI Elements**           | shadcn/ui-Pattern, lokale Kopien                   |
 | Deployment | **Vercel**                          | Ein Projekt pro Subdomain                          |
 
 ---
@@ -68,6 +70,7 @@ function AppButton({ children, ...props }: ButtonProps) {
 - `src/app/` — Nur Routing und Layouts. Minimale Logik.
 - `src/components/` — Wiederverwendbare UI-Komponenten.
 - `src/components/ui/` — shadcn/ui generiert. Nicht manuell ändern.
+- `src/components/ai-elements/` — AI Elements (wie shadcn/ui, nicht manuell ändern).
 - `src/components/layout/` — App-Shell Komponenten (Sidebar, Header etc.).
 - `src/lib/` — Utilities, DB-Client, Auth-Helper.
 - `src/config/` — Konfigurationsdateien (Navigation, Apps, Features, Chat). **Navigation und Apps werden pro App ausgetauscht.**
@@ -222,6 +225,50 @@ Primärfarben werden über shadcn/ui CSS Custom Properties gesteuert. Für lerne
 - Mobile: `< 768px` (Sidebar als Sheet)
 - Tablet: `768px – 1023px` (Sidebar collapsed)
 - Desktop: `≥ 1024px` (Sidebar expanded)
+
+---
+
+## AI-Stack (Streamdown + AI Elements)
+
+### Streamdown
+
+Streaming-Markdown-Renderer, löst das Problem unvollständiger Markdown-Syntax während AI-Streaming.
+
+- **Packages:** `streamdown`, `@streamdown/code`, `@streamdown/mermaid`, `@streamdown/cjk`, `@streamdown/math`
+- **`isAnimating`-Prop** steuert Streaming-Verhalten (Cursor, partielle Syntax-Toleranz)
+- **Tailwind-Klassen:** Safelist-Datei `src/lib/streamdown-safelist.ts` (Tailwind scannt src/ automatisch)
+- **KEIN `@source` für node_modules!** Die `@source`-Direktive auf `node_modules` crasht Turbopack auf Windows (versucht Windows-Devicename `nul` zu lesen). Bei Änderungen am Streamdown-Klassen-Set die Safelist-Datei aktualisieren.
+- **Styles:** `import "streamdown/styles.css"` in `layout.tsx`
+- **Turbopack-Cache:** Bei unerklärlichen CSS-Fehlern `.next/` löschen (persistenter Cache kann stale Referenzen enthalten)
+- Docs: https://streamdown.ai/docs
+
+### Vercel AI Elements
+
+shadcn/ui-basierte Komponenten für AI-UIs, installiert als lokale Kopien (wie shadcn/ui).
+
+- **Installationsort:** `src/components/ai-elements/`
+- **Verfügbare Komponenten:** `PromptInput`, `Message`, `Conversation`
+- **`MessageResponse`** nutzt intern Streamdown mit allen Plugins (code, mermaid, math, cjk)
+- **Neue Komponenten hinzufügen:** `npx ai-elements@latest add <component>`
+- AI Elements NICHT manuell ändern. Stattdessen Wrapper-Komponenten bauen.
+- Docs: https://ai-elements.dev/docs
+
+### Chat-Architektur
+
+Der Chat basiert auf AI Elements Komponenten:
+
+```
+ChatPanel → Conversation + ConversationContent (auto-scroll, stick-to-bottom)
+              → Message + MessageContent + MessageResponse (Streamdown intern)
+              → ConversationScrollButton
+          → PromptInput + PromptInputTextarea + PromptInputSubmit
+          → ChatSuggestions (custom, als Empty-State)
+```
+
+Beibehalten als Custom-Komponenten:
+- `chat-provider.tsx` — Panel open/close State (nicht Chat-State)
+- `chat-trigger.tsx` — Header-Button zum Öffnen
+- `chat-suggestions.tsx` — Quick Questions (kein AI-Elements-Equivalent)
 
 ---
 

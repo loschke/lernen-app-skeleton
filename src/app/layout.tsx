@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { Noto_Sans, Instrument_Serif } from "next/font/google"
+import "streamdown/styles.css"
 import "./globals.css"
 
 const notoSans = Noto_Sans({

@@ -11,12 +11,26 @@ import {
   SheetContent,
   SheetTitle,
 } from "@/components/ui/sheet"
+import {
+  Conversation,
+  ConversationContent,
+  ConversationScrollButton,
+} from "@/components/ai-elements/conversation"
+import {
+  Message,
+  MessageContent,
+  MessageResponse,
+} from "@/components/ai-elements/message"
+import {
+  PromptInput,
+  PromptInputTextarea,
+  PromptInputSubmit,
+  type PromptInputMessage,
+} from "@/components/ai-elements/prompt-input"
 import { chatConfig } from "@/config/chat"
 import { features } from "@/config/features"
 import { useModuleContext } from "@/hooks/use-module-context"
 import { useChatPanel } from "./chat-provider"
-import { ChatMessages } from "./chat-messages"
-import { ChatInput } from "./chat-input"
 import { ChatSuggestions } from "./chat-suggestions"
 import type { QuickQuestion } from "@/lib/chat/load-questions"
 
@@ -79,8 +93,6 @@ function ChatPanelInner() {
     id: moduleSlug ?? "default",
   })
 
-  const isLoading = status === "submitted" || status === "streaming"
-
   // Chat zurücksetzen wenn Modul wechselt
   useEffect(() => {
     setMessages([])
@@ -99,18 +111,18 @@ function ChatPanelInner() {
     [sendMessage, moduleSlug]
   )
 
-  const handleFormSubmit = useCallback(
-    () => {
-      if (input.trim() && !isLoading && messageCount < MAX_MESSAGES_PER_SESSION) {
+  const handleSubmit = useCallback(
+    (message: PromptInputMessage) => {
+      if (message.text.trim() && messageCount < MAX_MESSAGES_PER_SESSION) {
         setMessageCount((prev) => prev + 1)
         sendMessage(
-          { text: input },
+          { text: message.text },
           { body: { moduleSlug } }
         )
         setInput("")
       }
     },
-    [input, isLoading, messageCount, sendMessage, moduleSlug]
+    [messageCount, sendMessage, moduleSlug]
   )
 
   const isLimitReached = messageCount >= MAX_MESSAGES_PER_SESSION
@@ -141,28 +153,97 @@ function ChatPanelInner() {
         )}
       </div>
 
-      {/* Messages oder Suggestions */}
-      {messages.length === 0 ? (
-        <div className="flex flex-1 flex-col">
-          <div className="flex-1" />
-          <ChatSuggestions
-            questions={questions}
-            onSelect={handleQuestionSelect}
-          />
-        </div>
-      ) : (
-        <ChatMessages messages={messages} isLoading={isLoading} />
-      )}
+      {/* Messages */}
+      <Conversation className="flex-1">
+        <ConversationContent className="gap-4 p-4">
+          {messages.length === 0 ? (
+            <div className="flex flex-1 flex-col">
+              <div className="flex-1" />
+              <ChatSuggestions
+                questions={questions}
+                onSelect={handleQuestionSelect}
+              />
+            </div>
+          ) : (
+            <>
+              {messages.map((message) => {
+                const isUser = message.role === "user"
+                return (
+                  <Message from={message.role} key={message.id}>
+                    {!isUser && (
+                      <div className="bg-primary/10 flex size-7 shrink-0 items-center justify-center rounded-full text-sm">
+                        {chatConfig.expertEmoji}
+                      </div>
+                    )}
+                    <MessageContent>
+                      {isUser ? (
+                        <p className="whitespace-pre-wrap">
+                          {message.parts
+                            ?.filter((part) => part.type === "text")
+                            .map((part) => part.text)
+                            .join("")}
+                        </p>
+                      ) : (
+                        message.parts
+                          ?.filter((part) => part.type === "text")
+                          .map((part, i) => (
+                            <MessageResponse
+                              key={`${message.id}-${i}`}
+                              className="chat-prose"
+                              isAnimating={
+                                status === "streaming" &&
+                                message.id === messages[messages.length - 1]?.id
+                              }
+                            >
+                              {part.text}
+                            </MessageResponse>
+                          ))
+                      )}
+                    </MessageContent>
+                  </Message>
+                )
+              })}
+              {status === "submitted" &&
+                messages[messages.length - 1]?.role !== "assistant" && (
+                  <div className="flex gap-2">
+                    <div className="bg-primary/10 flex size-7 shrink-0 items-center justify-center rounded-full text-sm">
+                      {chatConfig.expertEmoji}
+                    </div>
+                    <div className="bg-muted flex items-center gap-1 rounded-2xl rounded-bl-md px-4 py-3">
+                      <span className="bg-muted-foreground/40 size-1.5 animate-bounce rounded-full [animation-delay:0ms]" />
+                      <span className="bg-muted-foreground/40 size-1.5 animate-bounce rounded-full [animation-delay:150ms]" />
+                      <span className="bg-muted-foreground/40 size-1.5 animate-bounce rounded-full [animation-delay:300ms]" />
+                    </div>
+                  </div>
+                )}
+            </>
+          )}
+        </ConversationContent>
+        <ConversationScrollButton />
+      </Conversation>
 
       {/* Input */}
-      <ChatInput
-        input={input}
-        isLoading={isLoading}
-        disabled={isLimitReached}
-        disabledMessage="Du hast das Limit für diese Sitzung erreicht."
-        onInputChange={setInput}
-        onSubmit={handleFormSubmit}
-      />
+      {isLimitReached ? (
+        <div className="border-t p-3">
+          <p className="text-muted-foreground text-center text-sm">
+            Du hast das Limit für diese Sitzung erreicht.
+          </p>
+        </div>
+      ) : (
+        <PromptInput onSubmit={handleSubmit} className="border-t p-3">
+          <PromptInputTextarea
+            value={input}
+            onChange={(e) => setInput(e.currentTarget.value)}
+            placeholder="Deine Frage..."
+            maxLength={2000}
+            className="min-h-10"
+          />
+          <PromptInputSubmit
+            status={status}
+            disabled={!input.trim() || isLimitReached}
+          />
+        </PromptInput>
+      )}
     </div>
   )
 

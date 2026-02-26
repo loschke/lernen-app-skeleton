@@ -41,7 +41,18 @@
       "Bash(git -C \"C:\\\\Users\\\\losch\\\\Projekte\\\\loschke-hub\\\\lernen-app-skeleton\" log --oneline -3)",
       "Bash(git -C \"C:\\\\Users\\\\losch\\\\Projekte\\\\loschke-hub\\\\lernen-app-skeleton\" status --short)",
       "Bash(cd \"C:\\\\Users\\\\losch\\\\Projekte\\\\loschke-hub\\\\lernen-app-skeleton\" && pnpm build 2>&1)",
-      "Bash(cd C:\\\\Users\\\\losch\\\\Projekte\\\\loschke-hub\\\\lernen-app-skeleton:*)"
+      "Bash(cd C:\\\\Users\\\\losch\\\\Projekte\\\\loschke-hub\\\\lernen-app-skeleton:*)",
+      "mcp__claude_ai_Tavily__tavily_crawl",
+      "Bash(gh repo:*)",
+      "WebFetch(domain:streamdown.ai)",
+      "Bash(pnpm:*)",
+      "Bash(xargs grep:*)",
+      "WebFetch(domain:github.com)",
+      "Bash(node:*)",
+      "Bash(powershell:*)",
+      "Bash(timeout 30 grep:*)",
+      "Bash(timeout 60 grep:*)",
+      "Bash(git:*)"
     ]
   }
 }
