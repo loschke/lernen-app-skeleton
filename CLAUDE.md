@@ -33,7 +33,7 @@ Alle Apps teilen sich dieses Skeleton als Basis: gleiche Shell, gleiche Auth, gl
 | Auth       | **Logto** (`@logto/next`)           | OIDC via `auth.lernen.diy`, Server Actions Pattern |
 | Datenbank  | **Neon** (Serverless Postgres)      | Via **Drizzle ORM**                                |
 | Storage    | **Cloudflare R2**                   | S3-kompatible API                                  |
-| AI SDK     | **Vercel AI SDK**                   | Für spätere Chat/Streaming Features                |
+| AI SDK     | **Vercel AI SDK**                   | `useChat` + `DefaultChatTransport` für Chat         |
 | Markdown   | **Streamdown** + Plugins            | Streaming-optimiert, ersetzt react-markdown         |
 | AI Components | **Vercel AI Elements**           | shadcn/ui-Pattern, lokale Kopien                   |
 | Deployment | **Vercel**                          | Ein Projekt pro Subdomain                          |
@@ -269,6 +269,17 @@ Beibehalten als Custom-Komponenten:
 - `chat-provider.tsx` — Panel open/close State (nicht Chat-State)
 - `chat-trigger.tsx` — Header-Button zum Öffnen
 - `chat-suggestions.tsx` — Quick Questions (kein AI-Elements-Equivalent)
+
+### Chat Prose-Typografie
+
+Streamdown rendert semantisches HTML, Tailwind Preflight entfernt alle Default-Margins. Für lesbaren Chat-Output gibt es eine scoped `.chat-prose` CSS-Klasse in `globals.css`:
+
+- **Anwendung:** `className="chat-prose"` auf `MessageResponse` in `chat-panel.tsx`
+- **Scope:** Nur Chat-Ausgabe, nicht global. Kein `@tailwindcss/typography` nötig.
+- **Enthält:** Line-height (1.65), Heading-Hierarchie, List-Marker/Spacing, Tabellen, Inline-Code, Blockquotes, Links, HR
+- **Code-Blöcke:** Separates Styling via `[data-streamdown="code-block"]` Selektoren (ebenfalls in `globals.css`)
+
+Bei Styling-Anpassungen am Chat-Output: `globals.css` Sektionen "Streamdown Prose Typography" und "Streamdown Code Block Overrides" bearbeiten.
 
 ---
 
