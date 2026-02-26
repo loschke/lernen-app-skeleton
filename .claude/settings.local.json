@@ -52,7 +52,10 @@
       "Bash(powershell:*)",
       "Bash(timeout 30 grep:*)",
       "Bash(timeout 60 grep:*)",
-      "Bash(git:*)"
+      "Bash(git:*)",
+      "mcp__brainsidian__read_note",
+      "Bash(cp:*)",
+      "Bash(rm:*)"
     ]
   }
 }

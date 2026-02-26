@@ -1,5 +1,7 @@
 import type { LucideIcon } from "lucide-react"
 
+export type { BrandId, BrandConfig } from "@/config/brand"
+
 export interface NavItem {
   title: string
   url: string

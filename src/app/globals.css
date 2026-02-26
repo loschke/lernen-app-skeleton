@@ -80,6 +80,62 @@
   --sidebar-ring: oklch(0.55 0.15 195);
 }
 
+/* Brand: unlearn.how (Purple, Hue ~292) */
+:root[data-brand="unlearn"] {
+  --primary: oklch(0.59 0.22 292);
+  --primary-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.59 0.22 292);
+  --accent: oklch(0.955 0.03 292);
+  --accent-foreground: oklch(0.205 0 0);
+  --chart-1: oklch(0.59 0.22 292);
+  --sidebar-primary: oklch(0.59 0.22 292);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-ring: oklch(0.59 0.22 292);
+  --sidebar-accent: oklch(0.94 0.03 280);
+}
+
+/* Brand: loschke.ai (Orange, Hue ~28) */
+:root[data-brand="loschke"] {
+  --primary: oklch(0.58 0.22 28);
+  --primary-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.58 0.22 28);
+  --accent: oklch(0.955 0.03 28);
+  --accent-foreground: oklch(0.205 0 0);
+  --chart-1: oklch(0.58 0.22 28);
+  --sidebar-primary: oklch(0.58 0.22 28);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-ring: oklch(0.58 0.22 28);
+  --sidebar-accent: oklch(0.94 0.03 35);
+}
+
+/* Brand: Prototyp (Charcoal #2F2F33 / Pearl White #F5F6F7) */
+:root[data-brand="prototype"] {
+  --primary: oklch(0.27 0.005 280);
+  --primary-foreground: oklch(0.97 0.002 250);
+  --ring: oklch(0.27 0.005 280);
+  --accent: oklch(0.955 0.003 260);
+  --accent-foreground: oklch(0.205 0 0);
+  --chart-1: oklch(0.27 0.005 280);
+  --sidebar-primary: oklch(0.27 0.005 280);
+  --sidebar-primary-foreground: oklch(0.97 0.002 250);
+  --sidebar-ring: oklch(0.27 0.005 280);
+  --sidebar-accent: oklch(0.94 0.003 260);
+}
+
+/* Brand: AOK (Green #005E3F, Hue ~165) */
+:root[data-brand="aok"] {
+  --primary: oklch(0.38 0.1 165);
+  --primary-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.38 0.1 165);
+  --accent: oklch(0.955 0.03 165);
+  --accent-foreground: oklch(0.205 0 0);
+  --chart-1: oklch(0.38 0.1 165);
+  --sidebar-primary: oklch(0.38 0.1 165);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-ring: oklch(0.38 0.1 165);
+  --sidebar-accent: oklch(0.94 0.03 165);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -125,7 +181,7 @@
 .glass-card {
   background: oklch(1 0 0 / 0.7);
   backdrop-filter: blur(12px);
-  border: 1px solid oklch(0.92 0.01 195 / 0.3);
+  border: 1px solid oklch(from var(--primary) 0.92 0.01 h / 0.3);
   box-shadow:
     0 1px 3px oklch(0 0 0 / 0.04),
     0 8px 24px oklch(0 0 0 / 0.03);
@@ -230,13 +286,13 @@
 
 /* Links */
 .chat-prose a {
-  color: oklch(0.55 0.15 195);
+  color: var(--primary);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
 .chat-prose a:hover {
-  color: oklch(0.45 0.15 195);
+  color: oklch(from var(--primary) calc(l - 0.1) c h);
 }
 
 /* ═══════════════════════════════════════

@@ -12,6 +12,7 @@ import {
   SidebarMenuButton,
 } from "@/components/ui/sidebar"
 import { apps, currentApp } from "@/config/apps"
+import { brand } from "@/config/brand"
 
 export function AppSwitcher() {
   return (
@@ -27,7 +28,7 @@ export function AppSwitcher() {
           <div className="grid flex-1 text-left text-sm leading-tight">
             <span className="truncate font-semibold">{currentApp.name}</span>
             <span className="truncate text-xs text-muted-foreground">
-              lernen.diy
+              {brand.name}
             </span>
           </div>
           <ChevronsUpDown className="ml-auto size-4" />
