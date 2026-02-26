@@ -1,6 +1,6 @@
 # Aufgabe: App Skeleton um AI-Stack erweitern
 
-Du arbeitest am `lernen-app-skeleton` — einem wiederverwendbaren Next.js 16 Boilerplate fuer AI-gestuetzte Applikationen. Das Skeleton wird geklont und als Ausgangspunkt fuer verschiedene Projekte genutzt.
+Du arbeitest am `sevenx-app-boilerplate` — einem wiederverwendbaren Next.js 16 Boilerplate fuer AI-gestuetzte Applikationen. Das Boilerplate wird geklont und als Ausgangspunkt fuer verschiedene Projekte genutzt.
 
 Das Skeleton hat bereits: Next.js 16, Vercel AI SDK, shadcn/ui, Tailwind CSS v4, Logto Auth, Drizzle ORM, ein Chat-System mit Streaming. Es nutzt aktuell `react-markdown` + `remark-gfm` fuer Markdown-Rendering.
 

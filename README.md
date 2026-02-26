@@ -1,6 +1,6 @@
-# lernen-app-skeleton
+# sevenx-app-boilerplate
 
-Wiederverwendbare App-Shell fuer die [lernen.diy](https://lernen.diy) Lernplattform. Wird fuer jede neue Lern-App geklont und mit eigener Navigation und Inhalten befuellt.
+Wiederverwendbare App-Shell unter der sevenX Dachmarke. Wird fuer jede neue App geklont und mit eigener Navigation und Inhalten befuellt.
 
 ## Tech Stack
 

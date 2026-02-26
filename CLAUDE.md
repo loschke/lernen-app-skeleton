@@ -6,8 +6,8 @@
 
 ## Projekt-Überblick
 
-**Repository:** `lernen-app-skeleton`
-**Zweck:** Wiederverwendbare App-Shell für die lernen.diy Lernplattform. Wird für jede neue Lern-App geklont und mit eigener Navigation/Content befüllt.
+**Repository:** `sevenx-app-boilerplate`
+**Zweck:** Wiederverwendbare App-Shell unter der sevenX Dachmarke. Wird für jede neue App geklont und mit eigener Navigation/Content befüllt.
 **Aktuell:** Demo-Navigation mit Platzhalter-Inhalten der AI-Design App.
 
 ### lernen.diy Plattform
