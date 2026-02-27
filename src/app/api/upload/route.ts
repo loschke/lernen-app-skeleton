@@ -1,6 +1,8 @@
 import { getUser } from "@/lib/auth"
 import { features } from "@/config/features"
+import { checkRateLimit, RATE_LIMITS, rateLimitResponse } from "@/lib/rate-limit"
 import { uploadFile } from "@/lib/storage"
+import { FileValidationError } from "@/lib/storage/validation"
 
 export async function POST(req: Request) {
   if (!features.storage.enabled) {
@@ -10,6 +12,11 @@ export async function POST(req: Request) {
   const user = await getUser()
   if (!user) {
     return new Response("Unauthorized", { status: 401 })
+  }
+
+  const rateCheck = checkRateLimit(user.id, RATE_LIMITS.upload)
+  if (!rateCheck.allowed) {
+    return rateLimitResponse(rateCheck.retryAfterMs)
   }
 
   let formData: FormData
@@ -28,19 +35,10 @@ export async function POST(req: Request) {
     const result = await uploadFile(file, user.id)
     return Response.json(result)
   } catch (error) {
-    if (error instanceof Error && error.message.includes("nicht erlaubt")) {
+    if (error instanceof FileValidationError) {
       return new Response(error.message, { status: 400 })
     }
-    if (error instanceof Error && error.message.includes("zu gross")) {
-      return new Response(error.message, { status: 400 })
-    }
-    if (error instanceof Error && error.message.includes("ungueltige Zeichen")) {
-      return new Response(error.message, { status: 400 })
-    }
-    if (error instanceof Error && error.message.includes("leer")) {
-      return new Response(error.message, { status: 400 })
-    }
-    console.error("Upload error:", error)
+    console.error("Upload error:", error instanceof Error ? error.message : "Unknown error")
     return new Response("Upload fehlgeschlagen", { status: 500 })
   }
 }

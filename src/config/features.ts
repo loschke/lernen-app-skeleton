@@ -3,7 +3,7 @@ export const features = {
     enabled: process.env.NEXT_PUBLIC_CHAT_ENABLED !== "false",
   },
   assistant: {
-    enabled: process.env.NEXT_PUBLIC_CHAT_ENABLED !== "false",
+    enabled: process.env.NEXT_PUBLIC_ASSISTANT_ENABLED !== "false",
   },
   mermaid: {
     enabled: process.env.NEXT_PUBLIC_MERMAID_ENABLED !== "false",

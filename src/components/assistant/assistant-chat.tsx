@@ -3,8 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useChat } from "@ai-sdk/react"
 import { DefaultChatTransport } from "ai"
-import type { UIMessage, ChatStatus } from "ai"
-import { Plus, Paperclip, PanelRight, BrainCircuit, X } from "lucide-react"
+import { Plus, PanelRight, BrainCircuit, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -16,50 +15,25 @@ import {
   ConversationScrollButton,
 } from "@/components/ai-elements/conversation"
 import {
-  Message,
-  MessageContent,
-  MessageResponse,
-} from "@/components/ai-elements/message"
-import {
   PromptInput,
   PromptInputTextarea,
   PromptInputHeader,
   PromptInputFooter,
   PromptInputButton,
   PromptInputSubmit,
-  usePromptInputAttachments,
   type PromptInputMessage,
 } from "@/components/ai-elements/prompt-input"
-import {
-  Attachments,
-  Attachment,
-  AttachmentPreview,
-  AttachmentInfo,
-  AttachmentRemove,
-} from "@/components/ai-elements/attachments"
-import { getStatusBadge, type ToolPart } from "@/components/ai-elements/tool"
-import {
-  Reasoning,
-  ReasoningTrigger,
-  ReasoningContent,
-} from "@/components/ai-elements/reasoning"
 import type { ExpertConfig } from "@/lib/assistant/types"
 import { assistantConfig } from "@/config/assistants"
 import { ExpertPicker } from "./expert-picker"
 import { ArtifactPanel } from "./artifact-panel"
-import { ArtifactCard } from "./artifact-card"
-import {
-  extractArtifactTitle,
-  extractArtifactPreview,
-  extractChatSummary,
-} from "./artifact-utils"
-
-const WEB_TOOL_LABELS: Record<string, string> = {
-  web_search: "Websuche",
-  web_fetch: "Seite abrufen",
-}
+import { extractArtifactTitle } from "./artifact-utils"
+import { AssistantMessages } from "./assistant-messages"
+import { AssistantSuggestions } from "./assistant-suggestions"
+import { UploadButton, AttachmentPreviews } from "./assistant-input-helpers"
 
 const MAX_MESSAGES_PER_SESSION = 50
+const DESKTOP_BREAKPOINT = 1024
 
 interface ArtifactState {
   messageId: string
@@ -71,8 +45,6 @@ interface ArtifactState {
 interface AssistantChatProps {
   experts: ExpertConfig[]
 }
-
-const DESKTOP_BREAKPOINT = 1024
 
 export function AssistantChat({ experts }: AssistantChatProps) {
   const [expertSlug, setExpertSlug] = useState<string>(
@@ -302,7 +274,7 @@ export function AssistantChat({ experts }: AssistantChatProps) {
                 />
               </div>
             ) : (
-              <MessagesWithTurnExperts
+              <AssistantMessages
                 messages={messages}
                 turnExperts={turnExperts}
                 turnCanvas={turnCanvas}
@@ -427,254 +399,6 @@ export function AssistantChat({ experts }: AssistantChatProps) {
             />
           </SheetContent>
         </Sheet>
-      )}
-    </div>
-  )
-}
-
-// --- Upload Button (inside PromptInput context) ---
-
-function UploadButton() {
-  const attachments = usePromptInputAttachments()
-
-  return (
-    <PromptInputButton
-      tooltip="Datei anhaengen"
-      onClick={() => attachments.openFileDialog()}
-    >
-      <Paperclip className="size-4" />
-    </PromptInputButton>
-  )
-}
-
-// --- Attachment Previews (inside PromptInput context) ---
-
-function AttachmentPreviews() {
-  const attachments = usePromptInputAttachments()
-
-  if (attachments.files.length === 0) return null
-
-  return (
-    <PromptInputHeader>
-      <Attachments variant="grid">
-        {attachments.files.map((file) => (
-          <Attachment
-            key={file.id}
-            data={file}
-            onRemove={() => attachments.remove(file.id)}
-          >
-            <AttachmentPreview />
-            <AttachmentRemove />
-          </Attachment>
-        ))}
-      </Attachments>
-    </PromptInputHeader>
-  )
-}
-
-// --- Messages with per-turn expert tracking ---
-
-interface MessagesWithTurnExpertsProps {
-  messages: UIMessage[]
-  turnExperts: string[]
-  turnCanvas: boolean[]
-  turnThinking: boolean[]
-  expertsMap: Map<string, ExpertConfig>
-  currentExpert: ExpertConfig | undefined
-  status: ChatStatus
-  activeArtifactMessageId: string | null
-  onOpenArtifact: (messageId: string, content: string) => void
-}
-
-function MessagesWithTurnExperts({
-  messages,
-  turnExperts,
-  turnCanvas,
-  turnThinking,
-  expertsMap,
-  currentExpert,
-  status,
-  activeArtifactMessageId,
-  onOpenArtifact,
-}: MessagesWithTurnExpertsProps) {
-  // Build a turn index as we iterate: each user message increments it
-  let turnIndex = -1
-
-  return (
-    <>
-      {messages.map((message) => {
-        const isUser = message.role === "user"
-        if (isUser) turnIndex++
-
-        // For assistant messages, look up the expert that was active for this turn
-        const turnExpertSlug = turnExperts[turnIndex]
-        const turnExpert = turnExpertSlug
-          ? expertsMap.get(turnExpertSlug)
-          : currentExpert
-
-        const textContent =
-          message.parts
-            ?.filter((part) => part.type === "text")
-            .map((part) => part.text)
-            .join("") ?? ""
-        const fileParts = isUser
-          ? message.parts?.filter((part) => part.type === "file") ?? []
-          : []
-
-        return (
-          <Message from={message.role} key={message.id}>
-            {!isUser && turnExpert && (
-              <div className="bg-primary/10 flex size-7 shrink-0 items-center justify-center rounded-full text-sm">
-                {turnExpert.emoji}
-              </div>
-            )}
-            <MessageContent>
-              {isUser ? (
-                <>
-                  {fileParts.length > 0 && (
-                    <Attachments variant="inline">
-                      {fileParts.map((part, i) => (
-                        <Attachment
-                          key={`${message.id}-file-${i}`}
-                          data={{
-                            ...part,
-                            id: `${message.id}-file-${i}`,
-                          }}
-                        >
-                          <AttachmentPreview />
-                          <AttachmentInfo />
-                        </Attachment>
-                      ))}
-                    </Attachments>
-                  )}
-                  {textContent && (
-                    <p className="whitespace-pre-wrap">{textContent}</p>
-                  )}
-                </>
-              ) : turnCanvas[turnIndex] ? (
-                <>
-                  <MessageResponse className="chat-prose">
-                    {extractChatSummary(textContent)}
-                  </MessageResponse>
-                  <ArtifactCard
-                    title={extractArtifactTitle(textContent)}
-                    preview={extractArtifactPreview(textContent)}
-                    isActive={activeArtifactMessageId === message.id}
-                    onClick={() => onOpenArtifact(message.id, textContent)}
-                  />
-                </>
-              ) : (
-                <>
-                  {turnThinking[turnIndex] && (() => {
-                    const reasoningParts = message.parts?.filter(
-                      (p) => p.type === "reasoning"
-                    ) ?? []
-                    const reasoningText = reasoningParts
-                      .map((p) => (p as { type: "reasoning"; text: string }).text)
-                      .join("\n\n")
-                    if (!reasoningText) return null
-                    const isLastMsg =
-                      message.id === messages[messages.length - 1]?.id
-                    const lastPart = message.parts?.[message.parts.length - 1]
-                    const isReasoningStreaming =
-                      status === "streaming" &&
-                      isLastMsg &&
-                      lastPart?.type === "reasoning"
-                    return (
-                      <Reasoning isStreaming={isReasoningStreaming}>
-                        <ReasoningTrigger />
-                        <ReasoningContent>{reasoningText}</ReasoningContent>
-                      </Reasoning>
-                    )
-                  })()}
-                  {message.parts?.map((part, i) => {
-                    if (part.type === "text") {
-                      return (
-                        <MessageResponse
-                          key={`${message.id}-${i}`}
-                          className="chat-prose"
-                          isAnimating={
-                            status === "streaming" &&
-                            message.id === messages[messages.length - 1]?.id
-                          }
-                        >
-                          {part.text}
-                        </MessageResponse>
-                      )
-                    }
-
-                    if (part.type.startsWith("tool-")) {
-                      const toolPart = part as unknown as ToolPart
-                      const toolName = part.type.slice(5)
-                      return (
-                        <div
-                          key={`${message.id}-tool-${i}`}
-                          className="flex items-center gap-2 text-sm text-muted-foreground"
-                        >
-                          <span>{WEB_TOOL_LABELS[toolName] ?? toolName}</span>
-                          {getStatusBadge(toolPart.state)}
-                        </div>
-                      )
-                    }
-
-                    if (part.type === "reasoning") return null
-
-                    return null
-                  })}
-                </>
-              )}
-            </MessageContent>
-          </Message>
-        )
-      })}
-      {status === "submitted" &&
-        messages[messages.length - 1]?.role !== "assistant" && (
-          <div className="flex gap-2">
-            <div className="bg-primary/10 flex size-7 shrink-0 items-center justify-center rounded-full text-sm">
-              {currentExpert?.emoji}
-            </div>
-            <div className="bg-muted flex items-center gap-1 rounded-2xl rounded-bl-md px-4 py-3">
-              <span className="bg-muted-foreground/40 size-1.5 animate-bounce rounded-full [animation-delay:0ms]" />
-              <span className="bg-muted-foreground/40 size-1.5 animate-bounce rounded-full [animation-delay:150ms]" />
-              <span className="bg-muted-foreground/40 size-1.5 animate-bounce rounded-full [animation-delay:300ms]" />
-            </div>
-          </div>
-        )}
-    </>
-  )
-}
-
-// --- Suggestions (Empty State) ---
-
-interface AssistantSuggestionsProps {
-  expert: ExpertConfig
-  onSelect: (text: string) => void
-}
-
-function AssistantSuggestions({
-  expert,
-  onSelect,
-}: AssistantSuggestionsProps) {
-  return (
-    <div className="flex flex-col items-center gap-6 pb-8">
-      <div className="flex flex-col items-center gap-2 text-center">
-        <span className="text-4xl">{expert.emoji}</span>
-        <h2 className="text-lg font-semibold">{expert.name}</h2>
-        <p className="text-muted-foreground text-sm">{expert.description}</p>
-      </div>
-      {expert.suggestions.length > 0 && (
-        <div className="flex max-w-md flex-col gap-2">
-          {expert.suggestions.map((suggestion) => (
-            <button
-              key={suggestion}
-              type="button"
-              className="bg-muted/50 hover:bg-muted text-foreground rounded-lg px-4 py-2.5 text-left text-sm transition-colors"
-              onClick={() => onSelect(suggestion)}
-            >
-              {suggestion}
-            </button>
-          ))}
-        </div>
       )}
     </div>
   )

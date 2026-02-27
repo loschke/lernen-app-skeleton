@@ -1,9 +1,9 @@
+import { checkBodySize } from "@/lib/api-guards"
 import { getUser } from "@/lib/auth"
 import { features } from "@/config/features"
+import { checkRateLimit, RATE_LIMITS, rateLimitResponse } from "@/lib/rate-limit"
+import { webSearchSchema, parseBody } from "@/lib/schemas"
 import { webSearch } from "@/lib/web"
-
-const MAX_QUERY_LENGTH = 500
-const MAX_LIMIT = 20
 
 export async function POST(req: Request) {
   if (!features.web.enabled) {
@@ -15,38 +15,35 @@ export async function POST(req: Request) {
     return new Response("Unauthorized", { status: 401 })
   }
 
-  let body: unknown
+  const rateCheck = checkRateLimit(user.id, RATE_LIMITS.web)
+  if (!rateCheck.allowed) {
+    return rateLimitResponse(rateCheck.retryAfterMs)
+  }
+
+  const sizeError = checkBodySize(req)
+  if (sizeError) return sizeError
+
+  let raw: unknown
   try {
-    body = await req.json()
+    raw = await req.json()
   } catch {
     return new Response("Invalid JSON", { status: 400 })
   }
 
-  const { query, limit, location } = body as {
-    query?: string
-    limit?: number
-    location?: string
-  }
+  const parsed = parseBody(webSearchSchema, raw)
+  if (!parsed.success) return parsed.response
 
-  if (!query || typeof query !== "string" || query.trim().length === 0) {
-    return new Response("Query required", { status: 400 })
-  }
-
-  if (query.length > MAX_QUERY_LENGTH) {
-    return new Response("Query too long", { status: 400 })
-  }
-
-  const safeLimit = Math.min(Math.max(1, limit ?? 10), MAX_LIMIT)
+  const { query, limit, location } = parsed.data
 
   try {
     const result = await webSearch({
       query: query.trim(),
-      limit: safeLimit,
+      limit: limit ?? 10,
       location,
     })
     return Response.json(result)
   } catch (error) {
-    console.error("Web search error:", error)
+    console.error("Web search error:", error instanceof Error ? error.message : "Unknown error")
     return new Response("Suche fehlgeschlagen", { status: 500 })
   }
 }

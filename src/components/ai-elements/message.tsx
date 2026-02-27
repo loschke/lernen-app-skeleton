@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import {
   ButtonGroup,
   ButtonGroupText,
-} from "@/components/ui/button-group";
+} from "@/components/shared/button-group";
 import {
   Tooltip,
   TooltipContent,

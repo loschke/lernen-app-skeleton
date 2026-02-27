@@ -1,17 +1,16 @@
-import { streamText, convertToModelMessages, gateway, type UIMessage } from "ai"
+import { streamText, convertToModelMessages, gateway } from "ai"
 import { anthropic } from "@ai-sdk/anthropic"
 
 import { getUser } from "@/lib/auth"
 import { features } from "@/config/features"
 import { assistantConfig } from "@/config/assistants"
 import { loadAssistantPrompt } from "@/lib/assistant/load-prompt"
+import { MAX_MESSAGE_LENGTH, MAX_BODY_SIZE } from "@/lib/constants"
+import { checkRateLimit, RATE_LIMITS, rateLimitResponse } from "@/lib/rate-limit"
+import { assistantChatBodySchema, parseBody } from "@/lib/schemas"
 
 export const maxDuration = 60
 
-const MAX_MESSAGE_LENGTH = 2000
-const MAX_MESSAGES = 50
-const MAX_BODY_SIZE = 8 * 1024 * 1024 // ~8MB fuer mehrere Dateien mit Overhead
-const SLUG_PATTERN = /^[a-z0-9-]+$/
 const ALLOWED_MIME_TYPES = new Set(
   assistantConfig.upload.accept.split(",").map((t) => t.trim())
 )
@@ -24,6 +23,11 @@ export async function POST(req: Request) {
   const user = await getUser()
   if (!user) {
     return new Response("Unauthorized", { status: 401 })
+  }
+
+  const rateCheck = checkRateLimit(user.id, RATE_LIMITS.chat)
+  if (!rateCheck.allowed) {
+    return rateLimitResponse(rateCheck.retryAfterMs)
   }
 
   // Body-Size Check via Content-Length Header
@@ -44,42 +48,26 @@ export async function POST(req: Request) {
     return new Response("Request too large", { status: 413 })
   }
 
-  let body: unknown
+  let raw: unknown
   try {
-    body = JSON.parse(rawBody)
+    raw = JSON.parse(rawBody)
   } catch {
     return new Response("Invalid JSON", { status: 400 })
   }
 
-  const { messages, expertSlug, thinking } = body as {
-    messages?: UIMessage[]
-    expertSlug?: string
-    thinking?: boolean
-  }
+  const parsed = parseBody(assistantChatBodySchema, raw)
+  if (!parsed.success) return parsed.response
 
-  if (!Array.isArray(messages) || messages.length === 0) {
-    return new Response("Messages required", { status: 400 })
-  }
-
-  if (messages.length > MAX_MESSAGES) {
-    return new Response("Too many messages", { status: 400 })
-  }
-
+  const { messages, expertSlug, thinking } = parsed.data
   const slug = expertSlug ?? "general"
-  if (!SLUG_PATTERN.test(slug)) {
-    return new Response("Invalid expert slug", { status: 400 })
-  }
 
   // Input-Validierung: letzte User-Nachricht pruefen
   const lastMessage = messages[messages.length - 1]
   if (lastMessage?.role === "user") {
     const textParts =
       lastMessage.parts
-        ?.filter(
-          (part): part is Extract<typeof part, { type: "text" }> =>
-            part.type === "text"
-        )
-        .map((part) => part.text)
+        ?.filter((part: { type: string }) => part.type === "text")
+        .map((part: { text: string }) => part.text)
         .join("") ?? ""
     if (textParts.length > MAX_MESSAGE_LENGTH) {
       return new Response("Message too long", { status: 400 })
@@ -87,16 +75,12 @@ export async function POST(req: Request) {
 
     // File-Part Validierung: nur erlaubte MIME-Types
     const fileParts = lastMessage.parts?.filter(
-      (part): part is Extract<typeof part, { type: "file" }> =>
-        part.type === "file"
+      (part: { type: string }) => part.type === "file"
     )
     if (fileParts) {
       for (const filePart of fileParts) {
         if (filePart.mediaType && !ALLOWED_MIME_TYPES.has(filePart.mediaType)) {
-          return new Response(
-            `File type not allowed: ${filePart.mediaType}`,
-            { status: 400 }
-          )
+          return new Response("File type not allowed", { status: 400 })
         }
       }
     }

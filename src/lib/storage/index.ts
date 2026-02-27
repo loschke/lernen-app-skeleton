@@ -9,7 +9,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner"
 import { nanoid } from "nanoid"
 
 import type { UploadOptions, UploadResult, StorageFile } from "./types"
-import { validateFile, sanitizeFilename } from "./validation"
+import { validateFile, validateMagicBytes, sanitizeFilename, FileValidationError } from "./validation"
 
 function getClient(): S3Client {
   const accountId = process.env.R2_ACCOUNT_ID
@@ -53,7 +53,14 @@ export async function uploadFile(
 ): Promise<UploadResult> {
   const validation = validateFile(file, options)
   if (!validation.valid) {
-    throw new Error(validation.error)
+    throw new FileValidationError(validation.code!, validation.error!)
+  }
+
+  const arrayBuffer = await file.arrayBuffer()
+
+  // Magic byte validation: verify file content matches declared MIME type
+  if (!validateMagicBytes(arrayBuffer, file.type)) {
+    throw new FileValidationError("INVALID_MAGIC_BYTES", "Dateityp nicht erlaubt.")
   }
 
   const client = getClient()
@@ -62,7 +69,7 @@ export async function uploadFile(
   const safeName = sanitizeFilename(file.name)
   const key = `${prefix}${nanoid()}-${safeName}`
 
-  const buffer = Buffer.from(await file.arrayBuffer())
+  const buffer = Buffer.from(arrayBuffer)
 
   await client.send(
     new PutObjectCommand({

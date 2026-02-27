@@ -40,7 +40,7 @@ import {
   InputGroupAddon,
   InputGroupButton,
   InputGroupTextarea,
-} from "@/components/ui/input-group";
+} from "@/components/shared/input-group";
 import {
   Select,
   SelectContent,

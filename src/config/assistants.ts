@@ -1,10 +1,9 @@
+import { aiDefaults } from "./ai"
+
 export const assistantConfig = {
-  /** Model ID im AI Gateway Format: provider/model */
-  model: "anthropic/claude-sonnet-4-6",
+  ...aiDefaults,
   /** Maximale Output-Tokens pro Antwort (hoeher als Sidebar-Chat) */
   maxTokens: 4096,
-  /** Temperatur */
-  temperature: 0.7,
   /** Default-Experte wenn keiner gewaehlt */
   defaultExpert: "general",
   /** Ob der Assistant als Link in der Sidebar-Navigation erscheint */

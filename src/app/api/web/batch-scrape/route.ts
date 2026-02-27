@@ -1,10 +1,9 @@
+import { checkBodySize } from "@/lib/api-guards"
 import { getUser } from "@/lib/auth"
 import { features } from "@/config/features"
+import { checkRateLimit, RATE_LIMITS, rateLimitResponse } from "@/lib/rate-limit"
+import { webBatchScrapeSchema, parseBody } from "@/lib/schemas"
 import { webBatchScrape } from "@/lib/web"
-import type { FormatOption } from "@/lib/web/types"
-
-const URL_PATTERN = /^https?:\/\/.+/
-const MAX_URLS = 20
 
 export async function POST(req: Request) {
   if (!features.web.enabled) {
@@ -16,38 +15,31 @@ export async function POST(req: Request) {
     return new Response("Unauthorized", { status: 401 })
   }
 
-  let body: unknown
+  const rateCheck = checkRateLimit(user.id, RATE_LIMITS.web)
+  if (!rateCheck.allowed) {
+    return rateLimitResponse(rateCheck.retryAfterMs)
+  }
+
+  const sizeError = checkBodySize(req)
+  if (sizeError) return sizeError
+
+  let raw: unknown
   try {
-    body = await req.json()
+    raw = await req.json()
   } catch {
     return new Response("Invalid JSON", { status: 400 })
   }
 
-  const { urls, formats } = body as {
-    urls?: string[]
-    formats?: FormatOption[]
-  }
+  const parsed = parseBody(webBatchScrapeSchema, raw)
+  if (!parsed.success) return parsed.response
 
-  if (!Array.isArray(urls) || urls.length === 0) {
-    return new Response("URLs array required", { status: 400 })
-  }
-
-  if (urls.length > MAX_URLS) {
-    return new Response(`Maximum ${MAX_URLS} URLs`, { status: 400 })
-  }
-
-  // Validate all URLs
-  for (const url of urls) {
-    if (typeof url !== "string" || !URL_PATTERN.test(url)) {
-      return new Response(`Invalid URL: ${url}`, { status: 400 })
-    }
-  }
+  const { urls, formats } = parsed.data
 
   try {
     const result = await webBatchScrape({ urls, formats })
     return Response.json(result)
   } catch (error) {
-    console.error("Batch scrape error:", error)
+    console.error("Batch scrape error:", error instanceof Error ? error.message : "Unknown error")
     return new Response("Batch-Scraping fehlgeschlagen", { status: 500 })
   }
 }

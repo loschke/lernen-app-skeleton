@@ -1,13 +1,13 @@
 import { NextRequest } from "next/server"
 
+import { checkBodySize } from "@/lib/api-guards"
 import { getUser } from "@/lib/auth"
 import { features } from "@/config/features"
+import { checkRateLimit, RATE_LIMITS, rateLimitResponse } from "@/lib/rate-limit"
+import { webCrawlSchema, parseBody } from "@/lib/schemas"
 import { webCrawlAsync, webCrawlStatus } from "@/lib/web"
-import type { FormatOption } from "@/lib/web/types"
 
-const URL_PATTERN = /^https?:\/\/.+/
 const JOB_ID_PATTERN = /^[a-zA-Z0-9-]+$/
-const MAX_LIMIT = 100
 
 /**
  * POST: Start an async crawl job.
@@ -23,33 +23,31 @@ export async function POST(req: Request) {
     return new Response("Unauthorized", { status: 401 })
   }
 
-  let body: unknown
+  const rateCheck = checkRateLimit(user.id, RATE_LIMITS.web)
+  if (!rateCheck.allowed) {
+    return rateLimitResponse(rateCheck.retryAfterMs)
+  }
+
+  const sizeError = checkBodySize(req)
+  if (sizeError) return sizeError
+
+  let raw: unknown
   try {
-    body = await req.json()
+    raw = await req.json()
   } catch {
     return new Response("Invalid JSON", { status: 400 })
   }
 
+  const parsed = parseBody(webCrawlSchema, raw)
+  if (!parsed.success) return parsed.response
+
   const { url, limit, maxDepth, includePaths, excludePaths, scrapeOptions } =
-    body as {
-      url?: string
-      limit?: number
-      maxDepth?: number
-      includePaths?: string[]
-      excludePaths?: string[]
-      scrapeOptions?: { formats?: FormatOption[] }
-    }
-
-  if (!url || typeof url !== "string" || !URL_PATTERN.test(url)) {
-    return new Response("Valid URL required", { status: 400 })
-  }
-
-  const safeLimit = Math.min(Math.max(1, limit ?? 10), MAX_LIMIT)
+    parsed.data
 
   try {
     const result = await webCrawlAsync({
       url,
-      limit: safeLimit,
+      limit: limit ?? 10,
       maxDepth,
       includePaths,
       excludePaths,
@@ -57,7 +55,7 @@ export async function POST(req: Request) {
     })
     return Response.json({ jobId: result.id })
   } catch (error) {
-    console.error("Web crawl error:", error)
+    console.error("Web crawl error:", error instanceof Error ? error.message : "Unknown error")
     return new Response("Crawl fehlgeschlagen", { status: 500 })
   }
 }
@@ -76,6 +74,11 @@ export async function GET(req: NextRequest) {
     return new Response("Unauthorized", { status: 401 })
   }
 
+  const statusCheck = checkRateLimit(user.id, RATE_LIMITS.web)
+  if (!statusCheck.allowed) {
+    return rateLimitResponse(statusCheck.retryAfterMs)
+  }
+
   const jobId = req.nextUrl.searchParams.get("jobId")
   if (!jobId || !JOB_ID_PATTERN.test(jobId)) {
     return new Response("Valid jobId required", { status: 400 })
@@ -85,7 +88,7 @@ export async function GET(req: NextRequest) {
     const result = await webCrawlStatus(jobId)
     return Response.json(result)
   } catch (error) {
-    console.error("Crawl status error:", error)
+    console.error("Crawl status error:", error instanceof Error ? error.message : "Unknown error")
     return new Response("Status-Abfrage fehlgeschlagen", { status: 500 })
   }
 }
