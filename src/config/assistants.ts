@@ -13,4 +13,11 @@ export const assistantConfig = {
   navigationLabel: "Assistent",
   /** Zeichengrenze ab der "Als Artifact oeffnen" angeboten wird */
   artifactThreshold: 500,
+  /** File-Upload Konfiguration */
+  upload: {
+    accept:
+      "image/png,image/jpeg,image/webp,image/gif,application/pdf,text/markdown,text/plain",
+    maxFiles: 5,
+    maxFileSize: 4 * 1024 * 1024, // 4MB pro Datei
+  },
 } as const

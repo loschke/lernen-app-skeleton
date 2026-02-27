@@ -327,9 +327,22 @@ src/content/assistants/
 - Aktionen: Kopieren, Download als .md
 - Kein Sync zurueck zur Nachricht
 
+### File-Uploads
+
+User koennen Bilder und textbasierte Dateien im Chat hochladen. Dateien werden als **Inline Data URLs** uebertragen (kein R2 Storage noetig).
+
+- **Erlaubte Typen:** PNG, JPEG, WebP, GIF, PDF, Markdown, Plaintext
+- **Limits:** Max 4MB pro Datei, max 5 Dateien pro Nachricht, ~8MB Body-Limit
+- **Ablauf:** PromptInput konvertiert Blob-URLs zu Data-URLs beim Submit. `convertToModelMessages()` transformiert FileUIParts zu base64 fuer Claude.
+- **Vision:** Claude Sonnet 4.6 versteht Bilder nativ (Vision API)
+- **PDFs:** Claude parsed PDFs nativ, kein Textextract noetig
+- **Config:** `assistantConfig.upload` in `src/config/assistants.ts`
+- **Validierung:** Client-seitig (accept, maxFileSize, maxFiles via PromptInput) + Server-seitig (MIME-Type Allowlist, Body-Size Check in API-Route)
+- **Komponenten:** AI Elements `Attachments` fuer Previews im Input und in gesendeten Nachrichten
+
 ### Config
 
-- `src/config/assistants.ts` — Model, Defaults, Navigation-Toggle
+- `src/config/assistants.ts` — Model, Defaults, Navigation-Toggle, Upload-Config
 - Feature-Flag: Gebunden an `NEXT_PUBLIC_CHAT_ENABLED` (gleich wie Sidebar-Chat)
 - Persistenz: Session-only, kein DB-Schema
 

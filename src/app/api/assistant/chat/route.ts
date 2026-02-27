@@ -9,7 +9,11 @@ export const maxDuration = 60
 
 const MAX_MESSAGE_LENGTH = 2000
 const MAX_MESSAGES = 50
+const MAX_BODY_SIZE = 8 * 1024 * 1024 // ~8MB fuer mehrere Dateien mit Overhead
 const SLUG_PATTERN = /^[a-z0-9-]+$/
+const ALLOWED_MIME_TYPES = new Set(
+  assistantConfig.upload.accept.split(",").map((t) => t.trim())
+)
 
 export async function POST(req: Request) {
   if (!features.assistant.enabled) {
@@ -21,9 +25,27 @@ export async function POST(req: Request) {
     return new Response("Unauthorized", { status: 401 })
   }
 
+  // Body-Size Check via Content-Length Header
+  const contentLength = req.headers.get("content-length")
+  if (contentLength && parseInt(contentLength, 10) > MAX_BODY_SIZE) {
+    return new Response("Request too large", { status: 413 })
+  }
+
+  let rawBody: string
+  try {
+    rawBody = await req.text()
+  } catch {
+    return new Response("Invalid request body", { status: 400 })
+  }
+
+  // Fallback: Check parsed body size
+  if (rawBody.length > MAX_BODY_SIZE) {
+    return new Response("Request too large", { status: 413 })
+  }
+
   let body: unknown
   try {
-    body = await req.json()
+    body = JSON.parse(rawBody)
   } catch {
     return new Response("Invalid JSON", { status: 400 })
   }
@@ -59,6 +81,22 @@ export async function POST(req: Request) {
         .join("") ?? ""
     if (textParts.length > MAX_MESSAGE_LENGTH) {
       return new Response("Message too long", { status: 400 })
+    }
+
+    // File-Part Validierung: nur erlaubte MIME-Types
+    const fileParts = lastMessage.parts?.filter(
+      (part): part is Extract<typeof part, { type: "file" }> =>
+        part.type === "file"
+    )
+    if (fileParts) {
+      for (const filePart of fileParts) {
+        if (filePart.mediaType && !ALLOWED_MIME_TYPES.has(filePart.mediaType)) {
+          return new Response(
+            `File type not allowed: ${filePart.mediaType}`,
+            { status: 400 }
+          )
+        }
+      }
     }
   }
 

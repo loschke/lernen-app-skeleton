@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useChat } from "@ai-sdk/react"
 import { DefaultChatTransport } from "ai"
-import { Plus, Maximize2 } from "lucide-react"
+import { Plus, Maximize2, Paperclip } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -21,10 +21,20 @@ import {
 import {
   PromptInput,
   PromptInputTextarea,
+  PromptInputHeader,
   PromptInputFooter,
+  PromptInputButton,
   PromptInputSubmit,
+  usePromptInputAttachments,
   type PromptInputMessage,
 } from "@/components/ai-elements/prompt-input"
+import {
+  Attachments,
+  Attachment,
+  AttachmentPreview,
+  AttachmentInfo,
+  AttachmentRemove,
+} from "@/components/ai-elements/attachments"
 import type { ExpertConfig } from "@/lib/assistant/types"
 import { assistantConfig } from "@/config/assistants"
 import { ExpertSelector } from "./expert-selector"
@@ -88,9 +98,14 @@ export function AssistantChat({ experts }: AssistantChatProps) {
 
   const handleSubmit = useCallback(
     (message: PromptInputMessage) => {
-      if (message.text.trim() && messageCount < MAX_MESSAGES_PER_SESSION) {
+      const hasText = message.text.trim().length > 0
+      const hasFiles = message.files.length > 0
+      if ((hasText || hasFiles) && messageCount < MAX_MESSAGES_PER_SESSION) {
         setMessageCount((prev) => prev + 1)
-        sendMessage({ text: message.text }, { body: { expertSlug } })
+        sendMessage(
+          { text: message.text, files: message.files },
+          { body: { expertSlug } }
+        )
         setInput("")
       }
     },
@@ -149,6 +164,9 @@ export function AssistantChat({ experts }: AssistantChatProps) {
                     ?.filter((part) => part.type === "text")
                     .map((part) => part.text)
                     .join("") ?? ""
+                  const fileParts = isUser
+                    ? message.parts?.filter((part) => part.type === "file") ?? []
+                    : []
 
                   return (
                     <Message from={message.role} key={message.id}>
@@ -159,7 +177,27 @@ export function AssistantChat({ experts }: AssistantChatProps) {
                       )}
                       <MessageContent>
                         {isUser ? (
-                          <p className="whitespace-pre-wrap">{textContent}</p>
+                          <>
+                            {fileParts.length > 0 && (
+                              <Attachments variant="inline">
+                                {fileParts.map((part, i) => (
+                                  <Attachment
+                                    key={`${message.id}-file-${i}`}
+                                    data={{
+                                      ...part,
+                                      id: `${message.id}-file-${i}`,
+                                    }}
+                                  >
+                                    <AttachmentPreview />
+                                    <AttachmentInfo />
+                                  </Attachment>
+                                ))}
+                              </Attachments>
+                            )}
+                            {textContent && (
+                              <p className="whitespace-pre-wrap">{textContent}</p>
+                            )}
+                          </>
                         ) : (
                           message.parts
                             ?.filter((part) => part.type === "text")
@@ -223,8 +261,13 @@ export function AssistantChat({ experts }: AssistantChatProps) {
           ) : (
             <PromptInput
               onSubmit={handleSubmit}
+              accept={assistantConfig.upload.accept}
+              multiple
+              maxFiles={assistantConfig.upload.maxFiles}
+              maxFileSize={assistantConfig.upload.maxFileSize}
               className="rounded-lg border shadow-sm"
             >
+              <AttachmentPreviews />
               <PromptInputTextarea
                 value={input}
                 onChange={(e) => setInput(e.currentTarget.value)}
@@ -232,7 +275,7 @@ export function AssistantChat({ experts }: AssistantChatProps) {
                 maxLength={2000}
               />
               <PromptInputFooter>
-                <div />
+                <UploadButton />
                 <PromptInputSubmit
                   status={status}
                   onStop={stop}
@@ -252,6 +295,46 @@ export function AssistantChat({ experts }: AssistantChatProps) {
         />
       )}
     </div>
+  )
+}
+
+// --- Upload Button (inside PromptInput context) ---
+
+function UploadButton() {
+  const attachments = usePromptInputAttachments()
+
+  return (
+    <PromptInputButton
+      tooltip="Datei anhaengen"
+      onClick={() => attachments.openFileDialog()}
+    >
+      <Paperclip className="size-4" />
+    </PromptInputButton>
+  )
+}
+
+// --- Attachment Previews (inside PromptInput context) ---
+
+function AttachmentPreviews() {
+  const attachments = usePromptInputAttachments()
+
+  if (attachments.files.length === 0) return null
+
+  return (
+    <PromptInputHeader>
+      <Attachments variant="grid">
+        {attachments.files.map((file) => (
+          <Attachment
+            key={file.id}
+            data={file}
+            onRemove={() => attachments.remove(file.id)}
+          >
+            <AttachmentPreview />
+            <AttachmentRemove />
+          </Attachment>
+        ))}
+      </Attachments>
+    </PromptInputHeader>
   )
 }
 
