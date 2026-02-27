@@ -1,4 +1,5 @@
 import { streamText, convertToModelMessages, gateway, type UIMessage } from "ai"
+import { anthropic } from "@ai-sdk/anthropic"
 
 import { getUser } from "@/lib/auth"
 import { features } from "@/config/features"
@@ -50,9 +51,10 @@ export async function POST(req: Request) {
     return new Response("Invalid JSON", { status: 400 })
   }
 
-  const { messages, expertSlug } = body as {
+  const { messages, expertSlug, thinking } = body as {
     messages?: UIMessage[]
     expertSlug?: string
+    thinking?: boolean
   }
 
   if (!Array.isArray(messages) || messages.length === 0) {
@@ -111,9 +113,31 @@ export async function POST(req: Request) {
     model: gateway(assistantConfig.model),
     system: systemPrompt,
     messages: await convertToModelMessages(messages),
-    maxOutputTokens: assistantConfig.maxTokens,
-    temperature: assistantConfig.temperature,
+    maxOutputTokens: thinking
+      ? assistantConfig.thinkingMaxTokens
+      : assistantConfig.maxTokens,
+    temperature: thinking ? 1 : assistantConfig.temperature,
+    tools: {
+      web_search: anthropic.tools.webSearch_20250305({
+        maxUses: 5,
+      }),
+      web_fetch: anthropic.tools.webFetch_20250910({
+        maxUses: 3,
+      }),
+    },
+    providerOptions: thinking
+      ? {
+          anthropic: {
+            thinking: {
+              type: "enabled",
+              budgetTokens: assistantConfig.thinkingBudget,
+            },
+          },
+        }
+      : undefined,
   })
 
-  return result.toUIMessageStreamResponse()
+  return result.toUIMessageStreamResponse({
+    sendReasoning: thinking ?? false,
+  })
 }

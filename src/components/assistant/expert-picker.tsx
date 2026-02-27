@@ -8,8 +8,18 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command"
 import { PromptInputButton } from "@/components/ai-elements/prompt-input"
 import type { ExpertConfig } from "@/lib/assistant/types"
+
+const SEARCH_THRESHOLD = 5
 
 interface ExpertPickerProps {
   experts: ExpertConfig[]
@@ -39,28 +49,34 @@ export function ExpertPicker({ experts, onSelect }: ExpertPickerProps) {
       <PopoverContent
         side="top"
         align="start"
-        className="w-80 p-2"
+        className="w-64 p-0"
       >
-        <div className="grid grid-cols-2 gap-1">
-          {experts.map((expert) => (
-            <button
-              key={expert.slug}
-              type="button"
-              className="hover:bg-accent flex items-start gap-2 rounded-md px-2.5 py-2 text-left transition-colors"
-              onClick={() => handleSelect(expert.slug)}
-            >
-              <span className="mt-0.5 text-base leading-none">
-                {expert.emoji}
-              </span>
-              <div className="min-w-0">
-                <div className="text-sm font-medium">{expert.name}</div>
-                <div className="text-muted-foreground line-clamp-2 text-xs">
-                  {expert.description}
-                </div>
-              </div>
-            </button>
-          ))}
-        </div>
+        <Command>
+          {experts.length >= SEARCH_THRESHOLD && (
+            <CommandInput placeholder="Experte suchen..." />
+          )}
+          <CommandList>
+            <CommandEmpty>Kein Experte gefunden.</CommandEmpty>
+            <CommandGroup>
+              {experts.map((expert) => (
+                <CommandItem
+                  key={expert.slug}
+                  value={`${expert.name} ${expert.description}`}
+                  onSelect={() => handleSelect(expert.slug)}
+                  className="gap-2.5"
+                >
+                  <span className="text-base leading-none">{expert.emoji}</span>
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium">{expert.name}</div>
+                    <div className="text-muted-foreground line-clamp-1 text-xs">
+                      {expert.description}
+                    </div>
+                  </div>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
+        </Command>
       </PopoverContent>
     </Popover>
   )

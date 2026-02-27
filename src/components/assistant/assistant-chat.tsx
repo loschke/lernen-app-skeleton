@@ -4,11 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useChat } from "@ai-sdk/react"
 import { DefaultChatTransport } from "ai"
 import type { UIMessage, ChatStatus } from "ai"
-import { Plus, Paperclip, PanelRight, X } from "lucide-react"
+import { Plus, Paperclip, PanelRight, BrainCircuit, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import {
   Conversation,
   ConversationContent,
@@ -36,6 +37,12 @@ import {
   AttachmentInfo,
   AttachmentRemove,
 } from "@/components/ai-elements/attachments"
+import { getStatusBadge, type ToolPart } from "@/components/ai-elements/tool"
+import {
+  Reasoning,
+  ReasoningTrigger,
+  ReasoningContent,
+} from "@/components/ai-elements/reasoning"
 import type { ExpertConfig } from "@/lib/assistant/types"
 import { assistantConfig } from "@/config/assistants"
 import { ExpertPicker } from "./expert-picker"
@@ -46,6 +53,11 @@ import {
   extractArtifactPreview,
   extractChatSummary,
 } from "./artifact-utils"
+
+const WEB_TOOL_LABELS: Record<string, string> = {
+  web_search: "Websuche",
+  web_fetch: "Seite abrufen",
+}
 
 const MAX_MESSAGES_PER_SESSION = 50
 
@@ -60,6 +72,8 @@ interface AssistantChatProps {
   experts: ExpertConfig[]
 }
 
+const DESKTOP_BREAKPOINT = 1024
+
 export function AssistantChat({ experts }: AssistantChatProps) {
   const [expertSlug, setExpertSlug] = useState<string>(
     assistantConfig.defaultExpert
@@ -69,10 +83,21 @@ export function AssistantChat({ experts }: AssistantChatProps) {
   const [artifact, setArtifact] = useState<ArtifactState | null>(null)
 
   const [canvasMode, setCanvasMode] = useState(false)
+  const [thinkingMode, setThinkingMode] = useState(false)
+
+  const [isDesktop, setIsDesktop] = useState(false)
+  useEffect(() => {
+    const check = () => setIsDesktop(window.innerWidth >= DESKTOP_BREAKPOINT)
+    check()
+    const mql = window.matchMedia(`(min-width: ${DESKTOP_BREAKPOINT}px)`)
+    mql.addEventListener("change", check)
+    return () => mql.removeEventListener("change", check)
+  }, [])
 
   // Per-turn tracking: index = turn number
   const [turnExperts, setTurnExperts] = useState<string[]>([])
   const [turnCanvas, setTurnCanvas] = useState<boolean[]>([])
+  const [turnThinking, setTurnThinking] = useState<boolean[]>([])
 
   const currentExpert = experts.find((e) => e.slug === expertSlug) ?? experts[0]
   const isNonDefault = expertSlug !== assistantConfig.defaultExpert
@@ -112,7 +137,9 @@ export function AssistantChat({ experts }: AssistantChatProps) {
     setArtifact(null)
     setTurnExperts([])
     setTurnCanvas([])
+    setTurnThinking([])
     setCanvasMode(false)
+    setThinkingMode(false)
     setExpertSlug(assistantConfig.defaultExpert)
   }, [setMessages])
 
@@ -123,14 +150,19 @@ export function AssistantChat({ experts }: AssistantChatProps) {
   const canvasModeRef = useRef(canvasMode)
   canvasModeRef.current = canvasMode
 
+  const thinkingModeRef = useRef(thinkingMode)
+  thinkingModeRef.current = thinkingMode
+
   const handleSuggestionSelect = useCallback(
     (text: string) => {
       const slug = expertSlugRef.current
       const canvas = canvasModeRef.current
+      const thinking = thinkingModeRef.current
       setMessageCount((prev) => prev + 1)
       setTurnExperts((prev) => [...prev, slug])
       setTurnCanvas((prev) => [...prev, canvas])
-      sendMessage({ text }, { body: { expertSlug: slug } })
+      setTurnThinking((prev) => [...prev, thinking])
+      sendMessage({ text }, { body: { expertSlug: slug, thinking } })
     },
     [sendMessage]
   )
@@ -142,12 +174,14 @@ export function AssistantChat({ experts }: AssistantChatProps) {
       if ((hasText || hasFiles) && messageCount < MAX_MESSAGES_PER_SESSION) {
         const slug = expertSlugRef.current
         const canvas = canvasModeRef.current
+        const thinking = thinkingModeRef.current
         setMessageCount((prev) => prev + 1)
         setTurnExperts((prev) => [...prev, slug])
         setTurnCanvas((prev) => [...prev, canvas])
+        setTurnThinking((prev) => [...prev, thinking])
         sendMessage(
           { text: message.text, files: message.files },
-          { body: { expertSlug: slug } }
+          { body: { expertSlug: slug, thinking } }
         )
         setInput("")
       }
@@ -223,9 +257,14 @@ export function AssistantChat({ experts }: AssistantChatProps) {
   const isLimitReached = messageCount >= MAX_MESSAGES_PER_SESSION
 
   return (
-    <div className="flex h-full">
+    <div
+      className={cn(
+        "grid h-full w-full transition-[grid-template-columns] duration-300 ease-in-out",
+        isDesktop && artifact?.isOpen ? "grid-cols-2" : "grid-cols-1"
+      )}
+    >
       {/* Chat-Bereich */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between border-b px-4 py-3">
           <div className="flex items-center gap-2">
@@ -248,7 +287,12 @@ export function AssistantChat({ experts }: AssistantChatProps) {
 
         {/* Messages */}
         <Conversation className="flex-1">
-          <ConversationContent className="mx-auto w-full max-w-3xl gap-6 p-6">
+          <ConversationContent
+            className={cn(
+              "mx-auto w-full gap-6 p-6",
+              isDesktop && artifact?.isOpen ? "max-w-none px-8" : "max-w-3xl"
+            )}
+          >
             {messages.length === 0 && currentExpert ? (
               <div className="flex flex-1 flex-col">
                 <div className="flex-1" />
@@ -262,6 +306,7 @@ export function AssistantChat({ experts }: AssistantChatProps) {
                 messages={messages}
                 turnExperts={turnExperts}
                 turnCanvas={turnCanvas}
+                turnThinking={turnThinking}
                 expertsMap={expertsMap}
                 currentExpert={currentExpert}
                 status={status}
@@ -274,7 +319,10 @@ export function AssistantChat({ experts }: AssistantChatProps) {
         </Conversation>
 
         {/* Input */}
-        <div className="mx-auto w-full max-w-3xl px-6 pb-6">
+        <div className={cn(
+          "mx-auto w-full pb-6",
+          isDesktop && artifact?.isOpen ? "max-w-none px-8" : "max-w-3xl px-6"
+        )}>
           {isLimitReached ? (
             <div className="rounded-lg border p-3">
               <p className="text-muted-foreground text-center text-sm">
@@ -325,6 +373,13 @@ export function AssistantChat({ experts }: AssistantChatProps) {
                   >
                     <PanelRight className="size-4" />
                   </PromptInputButton>
+                  <PromptInputButton
+                    tooltip={thinkingMode ? "Thinking deaktivieren" : "Thinking aktivieren"}
+                    onClick={() => setThinkingMode((prev) => !prev)}
+                    className={thinkingMode ? "bg-primary/10 text-primary" : ""}
+                  >
+                    <BrainCircuit className="size-4" />
+                  </PromptInputButton>
                   <ExpertPicker
                     experts={experts}
                     onSelect={handleExpertChange}
@@ -341,16 +396,9 @@ export function AssistantChat({ experts }: AssistantChatProps) {
         </div>
       </div>
 
-      {/* Artifact-Panel */}
-      {artifact !== null && (
-        <div
-          className={cn(
-            "shrink-0 transition-all duration-300 ease-in-out",
-            artifact.isOpen
-              ? "w-[480px] opacity-100"
-              : "w-0 opacity-0 overflow-hidden"
-          )}
-        >
+      {/* Artifact-Panel: Desktop inline im Grid */}
+      {isDesktop && artifact?.isOpen && (
+        <div className="overflow-hidden border-l">
           <ArtifactPanel
             content={artifact.content}
             title={artifact.title}
@@ -361,6 +409,24 @@ export function AssistantChat({ experts }: AssistantChatProps) {
             onClose={handleCloseArtifact}
           />
         </div>
+      )}
+
+      {/* Artifact-Panel: Mobile/Tablet als Sheet-Overlay */}
+      {!isDesktop && artifact !== null && (
+        <Sheet open={artifact.isOpen} onOpenChange={(open) => !open && handleCloseArtifact()}>
+          <SheetContent side="right" showCloseButton={false} className="w-[85vw] max-w-[480px] p-0 sm:max-w-none">
+            <SheetTitle className="sr-only">{artifact.title}</SheetTitle>
+            <ArtifactPanel
+              content={artifact.content}
+              title={artifact.title}
+              isStreaming={
+                status === "streaming" &&
+                artifact.messageId === messages[messages.length - 1]?.id
+              }
+              onClose={handleCloseArtifact}
+            />
+          </SheetContent>
+        </Sheet>
       )}
     </div>
   )
@@ -412,6 +478,7 @@ interface MessagesWithTurnExpertsProps {
   messages: UIMessage[]
   turnExperts: string[]
   turnCanvas: boolean[]
+  turnThinking: boolean[]
   expertsMap: Map<string, ExpertConfig>
   currentExpert: ExpertConfig | undefined
   status: ChatStatus
@@ -423,6 +490,7 @@ function MessagesWithTurnExperts({
   messages,
   turnExperts,
   turnCanvas,
+  turnThinking,
   expertsMap,
   currentExpert,
   status,
@@ -496,20 +564,64 @@ function MessagesWithTurnExperts({
                   />
                 </>
               ) : (
-                message.parts
-                  ?.filter((part) => part.type === "text")
-                  .map((part, i) => (
-                    <MessageResponse
-                      key={`${message.id}-${i}`}
-                      className="chat-prose"
-                      isAnimating={
-                        status === "streaming" &&
-                        message.id === messages[messages.length - 1]?.id
-                      }
-                    >
-                      {part.text}
-                    </MessageResponse>
-                  ))
+                <>
+                  {turnThinking[turnIndex] && (() => {
+                    const reasoningParts = message.parts?.filter(
+                      (p) => p.type === "reasoning"
+                    ) ?? []
+                    const reasoningText = reasoningParts
+                      .map((p) => (p as { type: "reasoning"; text: string }).text)
+                      .join("\n\n")
+                    if (!reasoningText) return null
+                    const isLastMsg =
+                      message.id === messages[messages.length - 1]?.id
+                    const lastPart = message.parts?.[message.parts.length - 1]
+                    const isReasoningStreaming =
+                      status === "streaming" &&
+                      isLastMsg &&
+                      lastPart?.type === "reasoning"
+                    return (
+                      <Reasoning isStreaming={isReasoningStreaming}>
+                        <ReasoningTrigger />
+                        <ReasoningContent>{reasoningText}</ReasoningContent>
+                      </Reasoning>
+                    )
+                  })()}
+                  {message.parts?.map((part, i) => {
+                    if (part.type === "text") {
+                      return (
+                        <MessageResponse
+                          key={`${message.id}-${i}`}
+                          className="chat-prose"
+                          isAnimating={
+                            status === "streaming" &&
+                            message.id === messages[messages.length - 1]?.id
+                          }
+                        >
+                          {part.text}
+                        </MessageResponse>
+                      )
+                    }
+
+                    if (part.type.startsWith("tool-")) {
+                      const toolPart = part as unknown as ToolPart
+                      const toolName = part.type.slice(5)
+                      return (
+                        <div
+                          key={`${message.id}-tool-${i}`}
+                          className="flex items-center gap-2 text-sm text-muted-foreground"
+                        >
+                          <span>{WEB_TOOL_LABELS[toolName] ?? toolName}</span>
+                          {getStatusBadge(toolPart.state)}
+                        </div>
+                      )
+                    }
+
+                    if (part.type === "reasoning") return null
+
+                    return null
+                  })}
+                </>
               )}
             </MessageContent>
           </Message>

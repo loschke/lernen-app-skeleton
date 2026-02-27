@@ -13,6 +13,10 @@ export const assistantConfig = {
   navigationLabel: "Assistent",
   /** Zeichengrenze ab der "Als Artifact oeffnen" angeboten wird */
   artifactThreshold: 500,
+  /** Token-Budget fuer Extended Thinking */
+  thinkingBudget: 8000,
+  /** maxOutputTokens wenn Thinking aktiv (muss > thinkingBudget sein) */
+  thinkingMaxTokens: 12000,
   /** File-Upload Konfiguration */
   upload: {
     accept:

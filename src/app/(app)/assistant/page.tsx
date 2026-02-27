@@ -12,7 +12,7 @@ export default async function AssistantPage() {
   const experts = await listExperts()
 
   return (
-    <div className="-m-6 flex h-[calc(100vh-var(--header-height,56px))]">
+    <div className="-m-6 flex h-[calc(100vh-var(--header-height,56px))] w-[calc(100%+3rem)]">
       <AssistantChat experts={experts} />
     </div>
   )

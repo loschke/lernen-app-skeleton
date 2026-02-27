@@ -68,7 +68,8 @@
       "WebFetch(domain:christinasouch.com)",
       "WebFetch(domain:vercel.com)",
       "WebFetch(domain:help.openai.com)",
-      "Bash(curl:*)"
+      "Bash(curl:*)",
+      "Bash(sed 's/^[0-9] //')"
     ]
   }
 }

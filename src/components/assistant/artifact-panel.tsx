@@ -61,7 +61,7 @@ export function ArtifactPanel({ content, title, isStreaming, onClose }: Artifact
   }, [mode, content])
 
   return (
-    <div className="flex h-full w-[480px] shrink-0 flex-col border-l bg-background">
+    <div className="flex h-full w-full flex-col bg-background">
       {/* Header */}
       <div className="flex items-center justify-between border-b px-4 py-3">
         <div className="flex items-center gap-2 overflow-hidden">
