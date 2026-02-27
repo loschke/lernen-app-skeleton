@@ -62,7 +62,11 @@
       "WebFetch(domain:elements.ai-sdk.dev)",
       "WebFetch(domain:ai-sdk.dev)",
       "WebFetch(domain:sdk.vercel.ai)",
-      "WebFetch(domain:docs.anthropic.com)"
+      "WebFetch(domain:docs.anthropic.com)",
+      "mcp__ide__getDiagnostics",
+      "WebFetch(domain:medium.com)",
+      "WebFetch(domain:christinasouch.com)",
+      "WebFetch(domain:vercel.com)"
     ]
   }
 }

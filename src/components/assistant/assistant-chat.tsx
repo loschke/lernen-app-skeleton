@@ -1,11 +1,13 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useMemo, useRef, useState } from "react"
 import { useChat } from "@ai-sdk/react"
 import { DefaultChatTransport } from "ai"
-import { Plus, Maximize2, Paperclip } from "lucide-react"
+import type { UIMessage, ChatStatus } from "ai"
+import { Plus, Maximize2, Paperclip, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import {
   Conversation,
   ConversationContent,
@@ -37,7 +39,7 @@ import {
 } from "@/components/ai-elements/attachments"
 import type { ExpertConfig } from "@/lib/assistant/types"
 import { assistantConfig } from "@/config/assistants"
-import { ExpertSelector } from "./expert-selector"
+import { ExpertPicker } from "./expert-picker"
 import { ArtifactPanel } from "./artifact-panel"
 
 const MAX_MESSAGES_PER_SESSION = 50
@@ -54,7 +56,18 @@ export function AssistantChat({ experts }: AssistantChatProps) {
   const [messageCount, setMessageCount] = useState(0)
   const [artifactContent, setArtifactContent] = useState<string | null>(null)
 
+  // Per-turn expert tracking: index = turn number, value = expert slug
+  const [turnExperts, setTurnExperts] = useState<string[]>([])
+
   const currentExpert = experts.find((e) => e.slug === expertSlug) ?? experts[0]
+  const isNonDefault = expertSlug !== assistantConfig.defaultExpert
+
+  // Stable map for quick expert lookup by slug
+  const expertsMap = useMemo(() => {
+    const map = new Map<string, ExpertConfig>()
+    for (const e of experts) map.set(e.slug, e)
+    return map
+  }, [experts])
 
   const transport = useMemo(
     () =>
@@ -66,19 +79,15 @@ export function AssistantChat({ experts }: AssistantChatProps) {
 
   const { messages, sendMessage, status, setMessages, stop } = useChat({
     transport,
-    id: `assistant-${expertSlug}`,
+    id: "assistant",
   })
-
-  // Chat zuruecksetzen bei Experten-Wechsel
-  useEffect(() => {
-    setMessages([])
-    setMessageCount(0)
-    setInput("")
-    setArtifactContent(null)
-  }, [expertSlug, setMessages])
 
   const handleExpertChange = useCallback((slug: string) => {
     setExpertSlug(slug)
+  }, [])
+
+  const handleResetExpert = useCallback(() => {
+    setExpertSlug(assistantConfig.defaultExpert)
   }, [])
 
   const handleNewChat = useCallback(() => {
@@ -86,14 +95,22 @@ export function AssistantChat({ experts }: AssistantChatProps) {
     setMessageCount(0)
     setInput("")
     setArtifactContent(null)
+    setTurnExperts([])
+    setExpertSlug(assistantConfig.defaultExpert)
   }, [setMessages])
+
+  // Ref to capture expertSlug at the moment of sending
+  const expertSlugRef = useRef(expertSlug)
+  expertSlugRef.current = expertSlug
 
   const handleSuggestionSelect = useCallback(
     (text: string) => {
+      const slug = expertSlugRef.current
       setMessageCount((prev) => prev + 1)
-      sendMessage({ text }, { body: { expertSlug } })
+      setTurnExperts((prev) => [...prev, slug])
+      sendMessage({ text }, { body: { expertSlug: slug } })
     },
-    [sendMessage, expertSlug]
+    [sendMessage]
   )
 
   const handleSubmit = useCallback(
@@ -101,15 +118,17 @@ export function AssistantChat({ experts }: AssistantChatProps) {
       const hasText = message.text.trim().length > 0
       const hasFiles = message.files.length > 0
       if ((hasText || hasFiles) && messageCount < MAX_MESSAGES_PER_SESSION) {
+        const slug = expertSlugRef.current
         setMessageCount((prev) => prev + 1)
+        setTurnExperts((prev) => [...prev, slug])
         sendMessage(
           { text: message.text, files: message.files },
-          { body: { expertSlug } }
+          { body: { expertSlug: slug } }
         )
         setInput("")
       }
     },
-    [messageCount, sendMessage, expertSlug]
+    [messageCount, sendMessage]
   )
 
   const handleOpenArtifact = useCallback((content: string) => {
@@ -128,11 +147,12 @@ export function AssistantChat({ experts }: AssistantChatProps) {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Header */}
         <div className="flex items-center justify-between border-b px-4 py-3">
-          <ExpertSelector
-            experts={experts}
-            value={expertSlug}
-            onValueChange={handleExpertChange}
-          />
+          <div className="flex items-center gap-2">
+            <span className="text-lg">{currentExpert?.emoji}</span>
+            <span className="text-sm font-semibold">
+              {currentExpert?.name}
+            </span>
+          </div>
           <Button
             type="button"
             variant="outline"
@@ -157,94 +177,14 @@ export function AssistantChat({ experts }: AssistantChatProps) {
                 />
               </div>
             ) : (
-              <>
-                {messages.map((message) => {
-                  const isUser = message.role === "user"
-                  const textContent = message.parts
-                    ?.filter((part) => part.type === "text")
-                    .map((part) => part.text)
-                    .join("") ?? ""
-                  const fileParts = isUser
-                    ? message.parts?.filter((part) => part.type === "file") ?? []
-                    : []
-
-                  return (
-                    <Message from={message.role} key={message.id}>
-                      {!isUser && currentExpert && (
-                        <div className="bg-primary/10 flex size-7 shrink-0 items-center justify-center rounded-full text-sm">
-                          {currentExpert.emoji}
-                        </div>
-                      )}
-                      <MessageContent>
-                        {isUser ? (
-                          <>
-                            {fileParts.length > 0 && (
-                              <Attachments variant="inline">
-                                {fileParts.map((part, i) => (
-                                  <Attachment
-                                    key={`${message.id}-file-${i}`}
-                                    data={{
-                                      ...part,
-                                      id: `${message.id}-file-${i}`,
-                                    }}
-                                  >
-                                    <AttachmentPreview />
-                                    <AttachmentInfo />
-                                  </Attachment>
-                                ))}
-                              </Attachments>
-                            )}
-                            {textContent && (
-                              <p className="whitespace-pre-wrap">{textContent}</p>
-                            )}
-                          </>
-                        ) : (
-                          message.parts
-                            ?.filter((part) => part.type === "text")
-                            .map((part, i) => (
-                              <MessageResponse
-                                key={`${message.id}-${i}`}
-                                className="chat-prose"
-                                isAnimating={
-                                  status === "streaming" &&
-                                  message.id ===
-                                    messages[messages.length - 1]?.id
-                                }
-                              >
-                                {part.text}
-                              </MessageResponse>
-                            ))
-                        )}
-                      </MessageContent>
-                      {!isUser &&
-                        textContent.length >=
-                          assistantConfig.artifactThreshold && (
-                          <MessageActions>
-                            <MessageAction
-                              tooltip="Als Artifact oeffnen"
-                              onClick={() => handleOpenArtifact(textContent)}
-                            >
-                              <Maximize2 className="size-3.5" />
-                            </MessageAction>
-                          </MessageActions>
-                        )}
-                    </Message>
-                  )
-                })}
-                {status === "submitted" &&
-                  messages[messages.length - 1]?.role !== "assistant" && (
-                    <div className="flex gap-2">
-                      <div className="bg-primary/10 flex size-7 shrink-0 items-center justify-center rounded-full text-sm">
-                        {currentExpert?.emoji}
-                      </div>
-                      <div className="bg-muted flex items-center gap-1 rounded-2xl rounded-bl-md px-4 py-3">
-                        <span className="bg-muted-foreground/40 size-1.5 animate-bounce rounded-full [animation-delay:0ms]" />
-                        <span className="bg-muted-foreground/40 size-1.5 animate-bounce rounded-full [animation-delay:150ms]" />
-                        <span className="bg-muted-foreground/40 size-1.5 animate-bounce rounded-full [animation-delay:300ms]" />
-                      </div>
-                    </div>
-                  )}
-              </>
+              <MessagesWithTurnExperts
+                messages={messages}
+                turnExperts={turnExperts}
+                expertsMap={expertsMap}
+                currentExpert={currentExpert}
+                status={status}
+                onOpenArtifact={handleOpenArtifact}
+              />
             )}
           </ConversationContent>
           <ConversationScrollButton />
@@ -268,6 +208,24 @@ export function AssistantChat({ experts }: AssistantChatProps) {
               className="rounded-lg border shadow-sm"
             >
               <AttachmentPreviews />
+              {isNonDefault && currentExpert && (
+                <PromptInputHeader>
+                  <Badge
+                    variant="secondary"
+                    className="gap-1.5 border-primary/20 bg-primary/10 text-primary pl-2 pr-1"
+                  >
+                    <span>{currentExpert.emoji}</span>
+                    <span>@{currentExpert.name}</span>
+                    <button
+                      type="button"
+                      className="hover:bg-primary/20 ml-0.5 rounded-full p-0.5 transition-colors"
+                      onClick={handleResetExpert}
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </Badge>
+                </PromptInputHeader>
+              )}
               <PromptInputTextarea
                 value={input}
                 onChange={(e) => setInput(e.currentTarget.value)}
@@ -275,7 +233,13 @@ export function AssistantChat({ experts }: AssistantChatProps) {
                 maxLength={2000}
               />
               <PromptInputFooter>
-                <UploadButton />
+                <div className="flex items-center gap-1">
+                  <UploadButton />
+                  <ExpertPicker
+                    experts={experts}
+                    onSelect={handleExpertChange}
+                  />
+                </div>
                 <PromptInputSubmit
                   status={status}
                   onStop={stop}
@@ -335,6 +299,127 @@ function AttachmentPreviews() {
         ))}
       </Attachments>
     </PromptInputHeader>
+  )
+}
+
+// --- Messages with per-turn expert tracking ---
+
+interface MessagesWithTurnExpertsProps {
+  messages: UIMessage[]
+  turnExperts: string[]
+  expertsMap: Map<string, ExpertConfig>
+  currentExpert: ExpertConfig | undefined
+  status: ChatStatus
+  onOpenArtifact: (content: string) => void
+}
+
+function MessagesWithTurnExperts({
+  messages,
+  turnExperts,
+  expertsMap,
+  currentExpert,
+  status,
+  onOpenArtifact,
+}: MessagesWithTurnExpertsProps) {
+  // Build a turn index as we iterate: each user message increments it
+  let turnIndex = -1
+
+  return (
+    <>
+      {messages.map((message) => {
+        const isUser = message.role === "user"
+        if (isUser) turnIndex++
+
+        // For assistant messages, look up the expert that was active for this turn
+        const turnExpertSlug = turnExperts[turnIndex]
+        const turnExpert = turnExpertSlug
+          ? expertsMap.get(turnExpertSlug)
+          : currentExpert
+
+        const textContent =
+          message.parts
+            ?.filter((part) => part.type === "text")
+            .map((part) => part.text)
+            .join("") ?? ""
+        const fileParts = isUser
+          ? message.parts?.filter((part) => part.type === "file") ?? []
+          : []
+
+        return (
+          <Message from={message.role} key={message.id}>
+            {!isUser && turnExpert && (
+              <div className="bg-primary/10 flex size-7 shrink-0 items-center justify-center rounded-full text-sm">
+                {turnExpert.emoji}
+              </div>
+            )}
+            <MessageContent>
+              {isUser ? (
+                <>
+                  {fileParts.length > 0 && (
+                    <Attachments variant="inline">
+                      {fileParts.map((part, i) => (
+                        <Attachment
+                          key={`${message.id}-file-${i}`}
+                          data={{
+                            ...part,
+                            id: `${message.id}-file-${i}`,
+                          }}
+                        >
+                          <AttachmentPreview />
+                          <AttachmentInfo />
+                        </Attachment>
+                      ))}
+                    </Attachments>
+                  )}
+                  {textContent && (
+                    <p className="whitespace-pre-wrap">{textContent}</p>
+                  )}
+                </>
+              ) : (
+                message.parts
+                  ?.filter((part) => part.type === "text")
+                  .map((part, i) => (
+                    <MessageResponse
+                      key={`${message.id}-${i}`}
+                      className="chat-prose"
+                      isAnimating={
+                        status === "streaming" &&
+                        message.id === messages[messages.length - 1]?.id
+                      }
+                    >
+                      {part.text}
+                    </MessageResponse>
+                  ))
+              )}
+            </MessageContent>
+            {!isUser &&
+              textContent.length >= assistantConfig.artifactThreshold && (
+                <MessageActions>
+                  <MessageAction
+                    tooltip="Als Artifact oeffnen"
+                    onClick={() => onOpenArtifact(textContent)}
+                  >
+                    <Maximize2 className="size-3.5" />
+                  </MessageAction>
+                </MessageActions>
+              )}
+          </Message>
+        )
+      })}
+      {status === "submitted" &&
+        messages[messages.length - 1]?.role !== "assistant" && (
+          <div className="flex gap-2">
+            <div className="bg-primary/10 flex size-7 shrink-0 items-center justify-center rounded-full text-sm">
+              {currentExpert?.emoji}
+            </div>
+            <div className="bg-muted flex items-center gap-1 rounded-2xl rounded-bl-md px-4 py-3">
+              <span className="bg-muted-foreground/40 size-1.5 animate-bounce rounded-full [animation-delay:0ms]" />
+              <span className="bg-muted-foreground/40 size-1.5 animate-bounce rounded-full [animation-delay:150ms]" />
+              <span className="bg-muted-foreground/40 size-1.5 animate-bounce rounded-full [animation-delay:300ms]" />
+            </div>
+          </div>
+        )}
+    </>
   )
 }
 
