@@ -66,7 +66,9 @@
       "mcp__ide__getDiagnostics",
       "WebFetch(domain:medium.com)",
       "WebFetch(domain:christinasouch.com)",
-      "WebFetch(domain:vercel.com)"
+      "WebFetch(domain:vercel.com)",
+      "WebFetch(domain:help.openai.com)",
+      "Bash(curl:*)"
     ]
   }
 }

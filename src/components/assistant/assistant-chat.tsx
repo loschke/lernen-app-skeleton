@@ -1,11 +1,12 @@
 "use client"
 
-import { useCallback, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useChat } from "@ai-sdk/react"
 import { DefaultChatTransport } from "ai"
 import type { UIMessage, ChatStatus } from "ai"
-import { Plus, Maximize2, Paperclip, X } from "lucide-react"
+import { Plus, Paperclip, PanelRight, X } from "lucide-react"
 
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -17,8 +18,6 @@ import {
   Message,
   MessageContent,
   MessageResponse,
-  MessageActions,
-  MessageAction,
 } from "@/components/ai-elements/message"
 import {
   PromptInput,
@@ -41,8 +40,21 @@ import type { ExpertConfig } from "@/lib/assistant/types"
 import { assistantConfig } from "@/config/assistants"
 import { ExpertPicker } from "./expert-picker"
 import { ArtifactPanel } from "./artifact-panel"
+import { ArtifactCard } from "./artifact-card"
+import {
+  extractArtifactTitle,
+  extractArtifactPreview,
+  extractChatSummary,
+} from "./artifact-utils"
 
 const MAX_MESSAGES_PER_SESSION = 50
+
+interface ArtifactState {
+  messageId: string
+  title: string
+  content: string
+  isOpen: boolean
+}
 
 interface AssistantChatProps {
   experts: ExpertConfig[]
@@ -54,10 +66,13 @@ export function AssistantChat({ experts }: AssistantChatProps) {
   )
   const [input, setInput] = useState("")
   const [messageCount, setMessageCount] = useState(0)
-  const [artifactContent, setArtifactContent] = useState<string | null>(null)
+  const [artifact, setArtifact] = useState<ArtifactState | null>(null)
 
-  // Per-turn expert tracking: index = turn number, value = expert slug
+  const [canvasMode, setCanvasMode] = useState(false)
+
+  // Per-turn tracking: index = turn number
   const [turnExperts, setTurnExperts] = useState<string[]>([])
+  const [turnCanvas, setTurnCanvas] = useState<boolean[]>([])
 
   const currentExpert = experts.find((e) => e.slug === expertSlug) ?? experts[0]
   const isNonDefault = expertSlug !== assistantConfig.defaultExpert
@@ -94,8 +109,10 @@ export function AssistantChat({ experts }: AssistantChatProps) {
     setMessages([])
     setMessageCount(0)
     setInput("")
-    setArtifactContent(null)
+    setArtifact(null)
     setTurnExperts([])
+    setTurnCanvas([])
+    setCanvasMode(false)
     setExpertSlug(assistantConfig.defaultExpert)
   }, [setMessages])
 
@@ -103,11 +120,16 @@ export function AssistantChat({ experts }: AssistantChatProps) {
   const expertSlugRef = useRef(expertSlug)
   expertSlugRef.current = expertSlug
 
+  const canvasModeRef = useRef(canvasMode)
+  canvasModeRef.current = canvasMode
+
   const handleSuggestionSelect = useCallback(
     (text: string) => {
       const slug = expertSlugRef.current
+      const canvas = canvasModeRef.current
       setMessageCount((prev) => prev + 1)
       setTurnExperts((prev) => [...prev, slug])
+      setTurnCanvas((prev) => [...prev, canvas])
       sendMessage({ text }, { body: { expertSlug: slug } })
     },
     [sendMessage]
@@ -119,8 +141,10 @@ export function AssistantChat({ experts }: AssistantChatProps) {
       const hasFiles = message.files.length > 0
       if ((hasText || hasFiles) && messageCount < MAX_MESSAGES_PER_SESSION) {
         const slug = expertSlugRef.current
+        const canvas = canvasModeRef.current
         setMessageCount((prev) => prev + 1)
         setTurnExperts((prev) => [...prev, slug])
+        setTurnCanvas((prev) => [...prev, canvas])
         sendMessage(
           { text: message.text, files: message.files },
           { body: { expertSlug: slug } }
@@ -131,13 +155,70 @@ export function AssistantChat({ experts }: AssistantChatProps) {
     [messageCount, sendMessage]
   )
 
-  const handleOpenArtifact = useCallback((content: string) => {
-    setArtifactContent(content)
-  }, [])
+  const handleOpenArtifact = useCallback(
+    (messageId: string, content: string) => {
+      setArtifact({
+        messageId,
+        title: extractArtifactTitle(content),
+        content,
+        isOpen: true,
+      })
+    },
+    []
+  )
 
   const handleCloseArtifact = useCallback(() => {
-    setArtifactContent(null)
+    setArtifact((prev) => (prev ? { ...prev, isOpen: false } : null))
   }, [])
+
+  // Auto-open artifact panel when canvas mode is active for the current turn
+  useEffect(() => {
+    if (status !== "streaming") return
+    if (!turnCanvas[turnCanvas.length - 1]) return
+    const lastMsg = messages[messages.length - 1]
+    if (!lastMsg || lastMsg.role !== "assistant") return
+
+    const textContent =
+      lastMsg.parts
+        ?.filter((part) => part.type === "text")
+        .map((part) => part.text)
+        .join("") ?? ""
+    if (!textContent) return
+
+    if (!artifact || artifact.messageId !== lastMsg.id) {
+      setArtifact({
+        messageId: lastMsg.id,
+        title: extractArtifactTitle(textContent),
+        content: textContent,
+        isOpen: true,
+      })
+    }
+  }, [status, messages, turnCanvas, artifact])
+
+  // Sync artifact content while panel is open (during and after streaming)
+  useEffect(() => {
+    if (!artifact?.isOpen) return
+    const msg = messages.find((m) => m.id === artifact.messageId)
+    if (!msg) return
+
+    const textContent =
+      msg.parts
+        ?.filter((part) => part.type === "text")
+        .map((part) => part.text)
+        .join("") ?? ""
+
+    if (textContent && textContent !== artifact.content) {
+      setArtifact((prev) =>
+        prev
+          ? {
+              ...prev,
+              title: extractArtifactTitle(textContent),
+              content: textContent,
+            }
+          : null
+      )
+    }
+  }, [messages, artifact])
 
   const isLimitReached = messageCount >= MAX_MESSAGES_PER_SESSION
 
@@ -180,9 +261,11 @@ export function AssistantChat({ experts }: AssistantChatProps) {
               <MessagesWithTurnExperts
                 messages={messages}
                 turnExperts={turnExperts}
+                turnCanvas={turnCanvas}
                 expertsMap={expertsMap}
                 currentExpert={currentExpert}
                 status={status}
+                activeArtifactMessageId={artifact?.isOpen ? artifact.messageId : null}
                 onOpenArtifact={handleOpenArtifact}
               />
             )}
@@ -235,6 +318,13 @@ export function AssistantChat({ experts }: AssistantChatProps) {
               <PromptInputFooter>
                 <div className="flex items-center gap-1">
                   <UploadButton />
+                  <PromptInputButton
+                    tooltip={canvasMode ? "Canvas deaktivieren" : "In Canvas oeffnen"}
+                    onClick={() => setCanvasMode((prev) => !prev)}
+                    className={canvasMode ? "bg-primary/10 text-primary" : ""}
+                  >
+                    <PanelRight className="size-4" />
+                  </PromptInputButton>
                   <ExpertPicker
                     experts={experts}
                     onSelect={handleExpertChange}
@@ -252,11 +342,25 @@ export function AssistantChat({ experts }: AssistantChatProps) {
       </div>
 
       {/* Artifact-Panel */}
-      {artifactContent !== null && (
-        <ArtifactPanel
-          content={artifactContent}
-          onClose={handleCloseArtifact}
-        />
+      {artifact !== null && (
+        <div
+          className={cn(
+            "shrink-0 transition-all duration-300 ease-in-out",
+            artifact.isOpen
+              ? "w-[480px] opacity-100"
+              : "w-0 opacity-0 overflow-hidden"
+          )}
+        >
+          <ArtifactPanel
+            content={artifact.content}
+            title={artifact.title}
+            isStreaming={
+              status === "streaming" &&
+              artifact.messageId === messages[messages.length - 1]?.id
+            }
+            onClose={handleCloseArtifact}
+          />
+        </div>
       )}
     </div>
   )
@@ -307,18 +411,22 @@ function AttachmentPreviews() {
 interface MessagesWithTurnExpertsProps {
   messages: UIMessage[]
   turnExperts: string[]
+  turnCanvas: boolean[]
   expertsMap: Map<string, ExpertConfig>
   currentExpert: ExpertConfig | undefined
   status: ChatStatus
-  onOpenArtifact: (content: string) => void
+  activeArtifactMessageId: string | null
+  onOpenArtifact: (messageId: string, content: string) => void
 }
 
 function MessagesWithTurnExperts({
   messages,
   turnExperts,
+  turnCanvas,
   expertsMap,
   currentExpert,
   status,
+  activeArtifactMessageId,
   onOpenArtifact,
 }: MessagesWithTurnExpertsProps) {
   // Build a turn index as we iterate: each user message increments it
@@ -375,6 +483,18 @@ function MessagesWithTurnExperts({
                     <p className="whitespace-pre-wrap">{textContent}</p>
                   )}
                 </>
+              ) : turnCanvas[turnIndex] ? (
+                <>
+                  <MessageResponse className="chat-prose">
+                    {extractChatSummary(textContent)}
+                  </MessageResponse>
+                  <ArtifactCard
+                    title={extractArtifactTitle(textContent)}
+                    preview={extractArtifactPreview(textContent)}
+                    isActive={activeArtifactMessageId === message.id}
+                    onClick={() => onOpenArtifact(message.id, textContent)}
+                  />
+                </>
               ) : (
                 message.parts
                   ?.filter((part) => part.type === "text")
@@ -392,17 +512,6 @@ function MessagesWithTurnExperts({
                   ))
               )}
             </MessageContent>
-            {!isUser &&
-              textContent.length >= assistantConfig.artifactThreshold && (
-                <MessageActions>
-                  <MessageAction
-                    tooltip="Als Artifact oeffnen"
-                    onClick={() => onOpenArtifact(textContent)}
-                  >
-                    <Maximize2 className="size-3.5" />
-                  </MessageAction>
-                </MessageActions>
-              )}
           </Message>
         )
       })}

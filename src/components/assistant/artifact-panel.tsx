@@ -17,10 +17,12 @@ const ArtifactEditor = dynamic(
 
 interface ArtifactPanelProps {
   content: string
+  title: string
+  isStreaming: boolean
   onClose: () => void
 }
 
-export function ArtifactPanel({ content, onClose }: ArtifactPanelProps) {
+export function ArtifactPanel({ content, title, isStreaming, onClose }: ArtifactPanelProps) {
   const [mode, setMode] = useState<"view" | "edit">("view")
   const [editContent, setEditContent] = useState(content)
   const [copied, setCopied] = useState(false)
@@ -38,12 +40,16 @@ export function ArtifactPanel({ content, onClose }: ArtifactPanelProps) {
     const url = URL.createObjectURL(blob)
     const link = document.createElement("a")
     link.href = url
-    link.download = "artifact.md"
+    const filename = title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+    link.download = `${filename || "artifact"}.md`
     document.body.append(link)
     link.click()
     link.remove()
     URL.revokeObjectURL(url)
-  }, [mode, editContent, content])
+  }, [mode, editContent, content, title])
 
   const handleToggleMode = useCallback(() => {
     if (mode === "view") {
@@ -58,7 +64,12 @@ export function ArtifactPanel({ content, onClose }: ArtifactPanelProps) {
     <div className="flex h-full w-[480px] shrink-0 flex-col border-l bg-background">
       {/* Header */}
       <div className="flex items-center justify-between border-b px-4 py-3">
-        <span className="text-sm font-semibold">Artifact</span>
+        <div className="flex items-center gap-2 overflow-hidden">
+          {isStreaming && (
+            <span className="bg-primary size-2 shrink-0 animate-pulse rounded-full" />
+          )}
+          <span className="truncate text-sm font-semibold">{title}</span>
+        </div>
         <div className="flex items-center gap-1">
           <Button
             type="button"
