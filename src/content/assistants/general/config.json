@@ -1,0 +1,11 @@
+{
+  "name": "Allgemeiner Assistent",
+  "emoji": "💬",
+  "description": "Beantwortet allgemeine Fragen und hilft bei verschiedenen Aufgaben.",
+  "suggestions": [
+    "Was kann ich mit dieser App machen?",
+    "Erklaere mir die wichtigsten Funktionen",
+    "Hilf mir bei einer Zusammenfassung",
+    "Welche Themen kann ich hier lernen?"
+  ]
+}

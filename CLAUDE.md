@@ -32,7 +32,8 @@ Alle Apps teilen sich dieses Skeleton als Basis: gleiche Shell, gleiche Auth, gl
 | Styling    | **Tailwind CSS v4** + **shadcn/ui** | Light mode only (kein Dark Mode)                   |
 | Auth       | **Logto** (`@logto/next`)           | OIDC via `auth.lernen.diy`, Server Actions Pattern |
 | Datenbank  | **Neon** (Serverless Postgres)      | Via **Drizzle ORM**                                |
-| Storage    | **Cloudflare R2**                   | S3-kompatible API                                  |
+| Storage    | **Cloudflare R2**                   | S3-kompatible API, `@aws-sdk/client-s3`            |
+| Web        | **Firecrawl**                       | Search, Scrape, Crawl, Extract via SDK             |
 | AI SDK     | **Vercel AI SDK**                   | `useChat` + `DefaultChatTransport` für Chat         |
 | Markdown   | **Streamdown** + Plugins            | Streaming-optimiert, ersetzt react-markdown         |
 | AI Components | **Vercel AI Elements**           | shadcn/ui-Pattern, lokale Kopien                   |
@@ -73,6 +74,8 @@ function AppButton({ children, ...props }: ButtonProps) {
 - `src/components/ai-elements/` — AI Elements (wie shadcn/ui, nicht manuell ändern).
 - `src/components/layout/` — App-Shell Komponenten (Sidebar, Header etc.).
 - `src/lib/` — Utilities, DB-Client, Auth-Helper.
+- `src/lib/web/` — Firecrawl-Client und Types (Search, Scrape, Crawl, Extract, Map).
+- `src/lib/storage/` — R2-Client, Upload-Validierung und Types.
 - `src/config/` — Konfigurationsdateien (Navigation, Apps, Features, Chat). **Navigation und Apps werden pro App ausgetauscht.**
 - `src/types/` — Geteilte TypeScript-Definitionen.
 
@@ -283,6 +286,126 @@ Bei Styling-Anpassungen am Chat-Output: `globals.css` Sektionen "Streamdown Pros
 
 ---
 
+## Chat Assistant (Fullpage)
+
+Zusaetzlich zum Sidebar-Chat gibt es einen Fullpage-Assistenten unter `/assistant` mit Expertenrollen und Artifact-Panel.
+
+### Architektur
+
+| | Sidebar-Chat | Assistant |
+|---|---|---|
+| Route | Panel in App-Shell | `/assistant` eigene Page |
+| Kontext | Modul-spezifisch (guides) | Experten-spezifisch (assistants) |
+| API | `/api/chat` | `/api/assistant/chat` |
+| Layout | 600px Panel | Fullpage, zweispaltig |
+
+### Content-Struktur (Claude Projects Prinzip)
+
+```
+src/content/assistants/
+├── {expert-slug}/
+│   ├── system.md              <- Systemprompt
+│   ├── knowledge/             <- Knowledge-Basis (.md Files)
+│   │   └── thema.md
+│   └── config.json            <- Metadaten (Name, Emoji, Beschreibung, Suggestions)
+```
+
+**Prompt-Assembly:** `system.md` + alle `knowledge/*.md` Files werden konkateniert, aehnlich wie Claude Projects den Knowledge-Block aufbaut.
+
+### API-Routes
+
+| Route | Methode | Funktion |
+|-------|---------|----------|
+| `/api/assistant/chat` | POST | Chat mit Experten-Kontext |
+| `/api/assistant/experts` | GET | Liste verfuegbarer Experten |
+
+### Artifact-Panel
+
+- Oeffnet sich rechts neben dem Chat bei langen Nachrichten (> 500 Zeichen)
+- **View Mode**: Streamdown rendert Markdown (MessageResponse)
+- **Edit Mode**: CodeMirror mit Markdown-Syntax-Highlighting
+- Aktionen: Kopieren, Download als .md
+- Kein Sync zurueck zur Nachricht
+
+### Config
+
+- `src/config/assistants.ts` — Model, Defaults, Navigation-Toggle
+- Feature-Flag: Gebunden an `NEXT_PUBLIC_CHAT_ENABLED` (gleich wie Sidebar-Chat)
+- Persistenz: Session-only, kein DB-Schema
+
+---
+
+## Web Services (Firecrawl)
+
+Infrastruktur fuer Websuche, Scraping, Crawling und strukturierte Datenextraktion. Aktiviert per Feature-Flag wenn `FIRECRAWL_API_KEY` gesetzt.
+
+### Client (`src/lib/web/`)
+
+Wrapper um `@mendable/firecrawl-js` SDK mit eigener Type-Abstraktionsschicht:
+
+| Funktion | SDK-Methode | Verhalten | Credits |
+|----------|-------------|-----------|---------|
+| `webSearch(params)` | `firecrawl.search()` | Sync, direkte Response | ~2 / 10 Ergebnisse |
+| `webScrape(params)` | `firecrawl.scrape()` | Sync, direkte Response | 1 / Seite |
+| `webCrawl(params)` | `firecrawl.crawl()` | Blockierend mit Auto-Polling | 1 / Seite |
+| `webCrawlAsync(params)` | `firecrawl.startCrawl()` | Non-blocking, gibt Job-ID | 1 / Seite |
+| `webCrawlStatus(id)` | `firecrawl.getCrawlStatus()` | Job-Status abfragen | 0 |
+| `webBatchScrape(params)` | `firecrawl.batchScrape()` | Batch, blockierend | 1 / URL |
+| `webExtract(params)` | `firecrawl.extract()` | Strukturierte LLM-Extraktion | 5 / URL |
+| `webMap(params)` | `firecrawl.map()` | Sitemap-Discovery | 1 / Call |
+
+### API-Routes (`/api/web/`)
+
+| Route | Methode | Funktion |
+|-------|---------|----------|
+| `/api/web/search` | POST | Websuche (optional mit Scraping) |
+| `/api/web/scrape` | POST | Einzelne URL scrapen |
+| `/api/web/crawl` | POST | Crawl-Job starten (async) |
+| `/api/web/crawl?jobId=xxx` | GET | Crawl-Status abfragen |
+| `/api/web/batch-scrape` | POST | Mehrere URLs auf einmal scrapen |
+| `/api/web/extract` | POST | Strukturierte Daten aus URLs |
+
+Alle Routes pruefen Feature-Flag, Auth und validieren Input (URL-Pattern, Query-Laenge, Array-Limits).
+
+### Types (`src/lib/web/types.ts`)
+
+Eigene Interfaces als Abstraktionsschicht ueber dem SDK. Bei SDK-Breaking-Changes nur `src/lib/web/index.ts` anpassen.
+
+---
+
+## Storage (Cloudflare R2)
+
+File-Upload/Download via `@aws-sdk/client-s3`. Aktiviert per Feature-Flag wenn `R2_ACCESS_KEY_ID` gesetzt.
+
+### Client (`src/lib/storage/`)
+
+| Funktion | Beschreibung |
+|----------|-------------|
+| `uploadFile(file, userId, options?)` | Upload mit Validierung (Typ, Groesse, Filename) |
+| `deleteFile(key)` | Datei loeschen |
+| `getSignedDownloadUrl(key)` | Signed URL fuer private Dateien (1h) |
+| `listFiles(prefix?)` | Dateien auflisten |
+
+### Validierung (`src/lib/storage/validation.ts`)
+
+- MIME-Type Allowlist: png, jpg, webp, gif, pdf, markdown, plaintext
+- Extension-Blocklist: exe, bat, cmd, js, sh etc.
+- Filename: nur `[a-zA-Z0-9._-]`
+- Max 10MB Default (konfigurierbar per `UploadOptions`)
+- Storage-Key: `uploads/{userId}/{nanoid}-{sanitized-filename}`
+
+### API-Routes (`/api/upload/`)
+
+| Route | Methode | Funktion |
+|-------|---------|----------|
+| `/api/upload` | POST | File-Upload (FormData) |
+| `/api/upload/[key]` | GET | Signed Download URL |
+| `/api/upload/[key]` | DELETE | Datei loeschen |
+
+User-Scope: Jeder User kann nur eigene Dateien unter `uploads/{userId}/` lesen und loeschen.
+
+---
+
 ## Wiederverwendung (Skeleton-Workflow)
 
 Wenn eine neue App erstellt wird:
@@ -291,7 +414,7 @@ Wenn eine neue App erstellt wird:
 2. `src/config/navigation.ts` — Navigation austauschen
 3. `src/config/apps.ts` — Aktive App markieren
 4. `src/app/(app)/` — Route-Segmente für neue Module erstellen
-5. `.env.local` — Neue Logto App-ID, Neon DB, etc. eintragen
+5. `.env.local` — Neue Logto App-ID, Neon DB eintragen. Optional: `FIRECRAWL_API_KEY` (Web Services), R2 Credentials (Storage).
 6. `package.json` — Name anpassen
 7. Vercel — Neues Projekt, Subdomain zuweisen
 
@@ -333,13 +456,17 @@ Feature Flags werden über Environment Variables in `src/config/features.ts` ges
 
 ```typescript
 export const features = {
-  chat: {
-    enabled: process.env.NEXT_PUBLIC_CHAT_ENABLED !== "false",
-  },
+  chat: {      enabled: process.env.NEXT_PUBLIC_CHAT_ENABLED !== "false" },  // Opt-out
+  assistant: { enabled: process.env.NEXT_PUBLIC_CHAT_ENABLED !== "false" },  // Opt-out (gleich wie chat)
+  mermaid: {   enabled: process.env.NEXT_PUBLIC_MERMAID_ENABLED !== "false" }, // Opt-out
+  web: {       enabled: !!process.env.FIRECRAWL_API_KEY },                    // Opt-in
+  storage: {   enabled: !!process.env.R2_ACCESS_KEY_ID },                     // Opt-in
 } as const
 ```
 
-Neue Features hier hinzufügen. Default ist immer `enabled`, explizit `"false"` deaktiviert.
+Zwei Patterns:
+- **Opt-out** (chat, assistant, mermaid): Default `enabled`, explizit `"false"` deaktiviert.
+- **Opt-in** (web, storage): Nur aktiv wenn der zugehoerige API-Key gesetzt ist. Ohne Key sind die Routes nicht erreichbar (404).
 
 ---
 

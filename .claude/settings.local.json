@@ -55,7 +55,14 @@
       "Bash(git:*)",
       "mcp__brainsidian__read_note",
       "Bash(cp:*)",
-      "Bash(rm:*)"
+      "Bash(rm:*)",
+      "mcp__claude_ai_Tavily__tavily_research",
+      "WebFetch(domain:docs.firecrawl.dev)",
+      "WebFetch(domain:www.firecrawl.dev)",
+      "WebFetch(domain:elements.ai-sdk.dev)",
+      "WebFetch(domain:ai-sdk.dev)",
+      "WebFetch(domain:sdk.vercel.ai)",
+      "WebFetch(domain:docs.anthropic.com)"
     ]
   }
 }
