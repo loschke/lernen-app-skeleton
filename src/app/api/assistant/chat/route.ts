@@ -100,7 +100,7 @@ export async function POST(req: Request) {
     maxOutputTokens: thinking
       ? assistantConfig.thinkingMaxTokens
       : assistantConfig.maxTokens,
-    temperature: thinking ? 1 : assistantConfig.temperature,
+    ...(thinking ? {} : { temperature: assistantConfig.temperature }),
     tools: {
       web_search: anthropic.tools.webSearch_20250305({
         maxUses: 5,
