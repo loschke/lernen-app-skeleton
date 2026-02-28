@@ -70,7 +70,8 @@
       "WebFetch(domain:help.openai.com)",
       "Bash(curl:*)",
       "Bash(sed 's/^[0-9] //')",
-      "Bash(mv:*)"
+      "Bash(mv:*)",
+      "Bash(gh pr:*)"
     ]
   }
 }
