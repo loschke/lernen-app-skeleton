@@ -492,6 +492,13 @@ Zwei Patterns:
 - `X-Content-Type-Options: nosniff`
 - `Referrer-Policy: strict-origin-when-cross-origin`
 
+### Content Security Policy
+
+CSP wird in `next.config.ts` konfiguriert. Bei Aenderungen an der CSP beachten:
+
+- **`connect-src` braucht `blob:`** — File-Uploads im Assistant konvertieren Dateien client-seitig von blob-URLs zu data-URLs via `fetch(blobUrl)`. Ohne `blob:` in `connect-src` schlaegt der fetch fehl und rohe blob-URLs landen am Server, was zu `"Invalid base64 data"` Fehlern fuehrt.
+- **`img-src` braucht `blob:` und `data:`** — Attachment-Previews nutzen blob-URLs, Inline-Bilder nutzen data-URLs.
+
 ### Chat-API Input-Validierung
 
 - **Slug-Validierung:** `moduleSlug` wird gegen `/^[a-z0-9-]+$/` geprüft (Path Traversal Prevention)

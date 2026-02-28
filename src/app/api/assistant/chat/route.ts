@@ -1,4 +1,5 @@
 import { streamText, convertToModelMessages, gateway } from "ai"
+import type { ModelMessage } from "ai"
 import { anthropic } from "@ai-sdk/anthropic"
 
 import { getUser } from "@/lib/auth"
@@ -8,6 +9,41 @@ import { loadAssistantPrompt } from "@/lib/assistant/load-prompt"
 import { MAX_MESSAGE_LENGTH, MAX_BODY_SIZE } from "@/lib/constants"
 import { checkRateLimit, RATE_LIMITS, rateLimitResponse } from "@/lib/rate-limit"
 import { assistantChatBodySchema, parseBody } from "@/lib/schemas"
+
+/**
+ * Convert data-URL strings in file parts to Uint8Array so the AI Gateway's
+ * `maybeEncodeFileParts` can re-encode them as proper data-URLs.
+ *
+ * Background: `convertToModelMessages` stores the full data-URL
+ * (e.g. "data:image/png;base64,iVBOR...") in `part.data`.  The SDK's
+ * `convertToLanguageModelV3DataContent` extracts the raw base64 string,
+ * but the Vercel AI Gateway expects either a Uint8Array (which it converts
+ * to a data-URL) or a URL object.  A plain base64 string may be forwarded
+ * as-is to the provider, causing "Invalid base64 data" errors.
+ *
+ * By converting to Uint8Array here, the gateway can properly re-encode
+ * the binary data as a data-URL that all providers accept.
+ */
+function fixFilePartsForGateway(messages: ModelMessage[]): ModelMessage[] {
+  for (const msg of messages) {
+    if (!Array.isArray(msg.content)) continue
+    for (let i = 0; i < msg.content.length; i++) {
+      const part = msg.content[i]
+      if (
+        part.type === "file" &&
+        typeof part.data === "string" &&
+        part.data.startsWith("data:")
+      ) {
+        const commaIdx = part.data.indexOf(",")
+        if (commaIdx !== -1) {
+          const base64 = part.data.slice(commaIdx + 1)
+          msg.content[i] = { ...part, data: Buffer.from(base64, "base64") }
+        }
+      }
+    }
+  }
+  return messages
+}
 
 export const maxDuration = 60
 
@@ -93,10 +129,12 @@ export async function POST(req: Request) {
     return new Response("Expert not found", { status: 404 })
   }
 
+  const modelMessages = fixFilePartsForGateway(await convertToModelMessages(messages))
+
   const result = streamText({
     model: gateway(assistantConfig.model),
     system: systemPrompt,
-    messages: await convertToModelMessages(messages),
+    messages: modelMessages,
     maxOutputTokens: thinking
       ? assistantConfig.thinkingMaxTokens
       : assistantConfig.maxTokens,
