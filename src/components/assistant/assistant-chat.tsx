@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useChat } from "@ai-sdk/react"
 import { DefaultChatTransport } from "ai"
-import { Plus, PanelRight, BrainCircuit, X } from "lucide-react"
+import { Plus, FileText, BrainCircuit, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -339,13 +339,6 @@ export function AssistantChat({ experts }: AssistantChatProps) {
                 <div className="flex items-center gap-1">
                   <UploadButton />
                   <PromptInputButton
-                    tooltip={canvasMode ? "Canvas deaktivieren" : "In Canvas oeffnen"}
-                    onClick={() => setCanvasMode((prev) => !prev)}
-                    className={canvasMode ? "bg-primary/10 text-primary" : ""}
-                  >
-                    <PanelRight className="size-4" />
-                  </PromptInputButton>
-                  <PromptInputButton
                     tooltip={thinkingMode ? "Thinking deaktivieren" : "Thinking aktivieren"}
                     onClick={() => setThinkingMode((prev) => !prev)}
                     className={thinkingMode ? "bg-primary/10 text-primary" : ""}
@@ -357,11 +350,20 @@ export function AssistantChat({ experts }: AssistantChatProps) {
                     onSelect={handleExpertChange}
                   />
                 </div>
-                <PromptInputSubmit
-                  status={status}
-                  onStop={stop}
-                  disabled={!input.trim() || isLimitReached}
-                />
+                <div className="flex items-center gap-1">
+                  <PromptInputButton
+                    tooltip={canvasMode ? "Dokument-Modus deaktivieren" : "Als Dokument ausgeben"}
+                    onClick={() => setCanvasMode((prev) => !prev)}
+                    className={canvasMode ? "bg-primary/10 text-primary" : ""}
+                  >
+                    <FileText className="size-4" />
+                  </PromptInputButton>
+                  <PromptInputSubmit
+                    status={status}
+                    onStop={stop}
+                    disabled={!input.trim() || isLimitReached}
+                  />
+                </div>
               </PromptInputFooter>
             </PromptInput>
           )}
