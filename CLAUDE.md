@@ -207,12 +207,16 @@ try {
 
 ## Styling
 
-### Light Mode Only
+### Theme (Light / Dark Mode)
 
-Die App ist ausschließlich im Light Mode designed. **Kein Dark Mode, kein Theme Toggle.**
+Die App unterstützt Light und Dark Mode via `next-themes` mit class-basiertem Switching.
 
-- `globals.css` definiert nur Light-Variablen (keine `.dark` Selector)
-- Kein `next-themes`, kein ThemeProvider
+- **Feature Flag:** `NEXT_PUBLIC_DARK_MODE` (opt-out, default enabled)
+- **Default Theme:** `NEXT_PUBLIC_DEFAULT_THEME` (`"light"` | `"dark"` | `"system"`, default `"light"`)
+- `globals.css` definiert Light-Variablen in `:root` und Dark-Variablen in `.dark` (+ je 5 Brand-Selektoren)
+- `next-themes` ThemeProvider in `src/components/theme-provider.tsx` (wraps children nur wenn Feature aktiv)
+- ThemeToggle Button im Header (`src/components/layout/theme-toggle.tsx`)
+- `suppressHydrationWarning` auf `<html>` (required by next-themes)
 - Tailwind v4: CSS-first mit `@theme` Direktiven (kein `tailwind.config.ts`)
 
 ### Farben

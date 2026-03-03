@@ -71,7 +71,9 @@
       "Bash(curl:*)",
       "Bash(sed 's/^[0-9] //')",
       "Bash(mv:*)",
-      "Bash(gh pr:*)"
+      "Bash(gh pr:*)",
+      "Bash(cat:*)",
+      "Bash(wc:*)"
     ]
   }
 }

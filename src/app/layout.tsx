@@ -3,6 +3,7 @@ import { Noto_Sans, Instrument_Serif } from "next/font/google"
 import "streamdown/styles.css"
 import "./globals.css"
 import { brand } from "@/config/brand"
+import { ThemeProvider } from "@/components/theme-provider"
 
 const notoSans = Noto_Sans({
   variable: "--font-noto-sans",
@@ -28,8 +29,10 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="de" data-brand={brand.id}>
-      <body className={`${notoSans.variable} ${instrumentSerif.variable} antialiased`}>{children}</body>
+    <html lang="de" data-brand={brand.id} suppressHydrationWarning>
+      <body className={`${notoSans.variable} ${instrumentSerif.variable} antialiased`}>
+        <ThemeProvider>{children}</ThemeProvider>
+      </body>
     </html>
   )
 }

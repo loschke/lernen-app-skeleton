@@ -166,6 +166,130 @@
   --sidebar-ring: oklch(0.38 0.1 165);
 }
 
+/* ═══════════════════════════════════════
+   Dark Mode Variants
+   ═══════════════════════════════════════ */
+
+/* ── Dark Base: neutral ── */
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.93 0 0);
+  --card: oklch(0.18 0 0);
+  --card-foreground: oklch(0.93 0 0);
+  --popover: oklch(0.18 0 0);
+  --popover-foreground: oklch(0.93 0 0);
+  --primary: oklch(0.6 0.15 195);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.22 0 0);
+  --secondary-foreground: oklch(0.93 0 0);
+  --muted: oklch(0.22 0 0);
+  --muted-foreground: oklch(0.6 0 0);
+  --accent: oklch(0.25 0 0);
+  --accent-foreground: oklch(0.93 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.28 0 0);
+  --input: oklch(0.28 0 0);
+  --ring: oklch(0.6 0.15 195);
+  --chart-1: oklch(0.6 0.15 195);
+  --chart-2: oklch(0.65 0.118 184.704);
+  --chart-3: oklch(0.5 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --sidebar: oklch(0.16 0 0);
+  --sidebar-foreground: oklch(0.93 0 0);
+  --sidebar-primary: oklch(0.6 0.15 195);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.22 0 0);
+  --sidebar-accent-foreground: oklch(0.93 0 0);
+  --sidebar-border: oklch(0.25 0 0);
+  --sidebar-ring: oklch(0.6 0.15 195);
+}
+
+/* ── Dark + lernen.diy (Teal, Hue ~195) ── */
+.dark[data-brand="lernen"] {
+  --primary: oklch(0.6 0.15 195);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.22 0.01 195);
+  --muted: oklch(0.22 0.005 195);
+  --accent: oklch(0.25 0.02 195);
+  --ring: oklch(0.6 0.15 195);
+  --chart-1: oklch(0.6 0.15 195);
+  --sidebar: oklch(0.16 0.008 195);
+  --sidebar-primary: oklch(0.6 0.15 195);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.22 0.02 195);
+  --sidebar-border: oklch(0.25 0.01 195);
+  --sidebar-ring: oklch(0.6 0.15 195);
+}
+
+/* ── Dark + unlearn.how (Purple, Hue ~292) ── */
+.dark[data-brand="unlearn"] {
+  --primary: oklch(0.65 0.22 292);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.22 0.01 292);
+  --muted: oklch(0.22 0.005 292);
+  --accent: oklch(0.25 0.03 292);
+  --ring: oklch(0.65 0.22 292);
+  --chart-1: oklch(0.65 0.22 292);
+  --sidebar: oklch(0.16 0.008 292);
+  --sidebar-primary: oklch(0.65 0.22 292);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.22 0.03 280);
+  --sidebar-border: oklch(0.25 0.01 280);
+  --sidebar-ring: oklch(0.65 0.22 292);
+}
+
+/* ── Dark + loschke.ai (Orange, Hue ~28) ── */
+.dark[data-brand="loschke"] {
+  --primary: oklch(0.64 0.22 28);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.22 0.01 28);
+  --muted: oklch(0.22 0.005 28);
+  --accent: oklch(0.25 0.03 28);
+  --ring: oklch(0.64 0.22 28);
+  --chart-1: oklch(0.64 0.22 28);
+  --sidebar: oklch(0.16 0.008 28);
+  --sidebar-primary: oklch(0.64 0.22 28);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.22 0.03 35);
+  --sidebar-border: oklch(0.25 0.01 35);
+  --sidebar-ring: oklch(0.64 0.22 28);
+}
+
+/* ── Dark + Prototype (Charcoal / Pearl) ── */
+.dark[data-brand="prototype"] {
+  --primary: oklch(0.7 0.005 280);
+  --primary-foreground: oklch(0.145 0 0);
+  --secondary: oklch(0.22 0.003 260);
+  --muted: oklch(0.22 0.002 260);
+  --accent: oklch(0.25 0.003 260);
+  --ring: oklch(0.7 0.005 280);
+  --chart-1: oklch(0.7 0.005 280);
+  --sidebar: oklch(0.16 0.002 260);
+  --sidebar-primary: oklch(0.7 0.005 280);
+  --sidebar-primary-foreground: oklch(0.145 0 0);
+  --sidebar-accent: oklch(0.22 0.003 260);
+  --sidebar-border: oklch(0.25 0.003 260);
+  --sidebar-ring: oklch(0.7 0.005 280);
+}
+
+/* ── Dark + AOK (Green, Hue ~165) ── */
+.dark[data-brand="aok"] {
+  --primary: oklch(0.5 0.1 165);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.22 0.01 165);
+  --muted: oklch(0.22 0.005 165);
+  --accent: oklch(0.25 0.03 165);
+  --ring: oklch(0.5 0.1 165);
+  --chart-1: oklch(0.5 0.1 165);
+  --sidebar: oklch(0.16 0.008 165);
+  --sidebar-primary: oklch(0.5 0.1 165);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.22 0.03 165);
+  --sidebar-border: oklch(0.25 0.01 165);
+  --sidebar-ring: oklch(0.5 0.1 165);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -191,7 +315,7 @@
   font-weight: 500;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: oklch(0.45 0 0);
+  color: var(--muted-foreground);
 }
 
 /* ═══════════════════════════════════════
@@ -209,12 +333,19 @@
 }
 
 .glass-card {
-  background: oklch(1 0 0 / 0.7);
+  background: oklch(from var(--background) l c h / 0.7);
   backdrop-filter: blur(12px);
   border: 1px solid oklch(from var(--primary) 0.92 0.01 h / 0.3);
   box-shadow:
     0 1px 3px oklch(0 0 0 / 0.04),
     0 8px 24px oklch(0 0 0 / 0.03);
+}
+
+.dark .glass-card {
+  border-color: oklch(from var(--primary) 0.3 0.03 h / 0.3);
+  box-shadow:
+    0 1px 3px oklch(0 0 0 / 0.2),
+    0 8px 24px oklch(0 0 0 / 0.15);
 }
 
 /* ═══════════════════════════════════════
@@ -276,7 +407,7 @@
 .chat-prose > blockquote {
   border-left: 3px solid var(--border);
   padding-left: 1em;
-  color: oklch(0.45 0 0);
+  color: var(--muted-foreground);
   font-style: italic;
 }
 
@@ -345,7 +476,7 @@
   height: auto;
   padding: 0.375rem 0.75rem;
   background: var(--muted);
-  border: 1px solid oklch(0.922 0 0);
+  border: 1px solid var(--border);
   border-bottom: none;
   border-radius: 0.5rem 0.5rem 0 0;
 }
@@ -361,5 +492,5 @@
 /* Actions toolbar: reduce z-fighting, tighter layout */
 [data-streamdown="code-block-actions"] {
   background: oklch(from var(--muted) l c h / 0.9);
-  border-color: oklch(0.922 0 0);
+  border-color: var(--border);
 }
