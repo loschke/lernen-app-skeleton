@@ -73,7 +73,10 @@
       "Bash(mv:*)",
       "Bash(gh pr:*)",
       "Bash(cat:*)",
-      "Bash(wc:*)"
+      "Bash(wc:*)",
+      "Bash(powershell.exe:*)",
+      "Bash(source .env:*)",
+      "Bash(mkdir:*)"
     ]
   }
 }

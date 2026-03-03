@@ -4,6 +4,7 @@ import { anthropic } from "@ai-sdk/anthropic"
 
 import { getUser } from "@/lib/auth"
 import { features } from "@/config/features"
+import { getAvailableFormats } from "@/config/formats"
 import { assistantConfig } from "@/config/assistants"
 import { loadAssistantPrompt } from "@/lib/assistant/load-prompt"
 import { MAX_MESSAGE_LENGTH, MAX_BODY_SIZE } from "@/lib/constants"
@@ -13,16 +14,6 @@ import { assistantChatBodySchema, parseBody } from "@/lib/schemas"
 /**
  * Convert data-URL strings in file parts to Uint8Array so the AI Gateway's
  * `maybeEncodeFileParts` can re-encode them as proper data-URLs.
- *
- * Background: `convertToModelMessages` stores the full data-URL
- * (e.g. "data:image/png;base64,iVBOR...") in `part.data`.  The SDK's
- * `convertToLanguageModelV3DataContent` extracts the raw base64 string,
- * but the Vercel AI Gateway expects either a Uint8Array (which it converts
- * to a data-URL) or a URL object.  A plain base64 string may be forwarded
- * as-is to the provider, causing "Invalid base64 data" errors.
- *
- * By converting to Uint8Array here, the gateway can properly re-encode
- * the binary data as a data-URL that all providers accept.
  */
 function fixFilePartsForGateway(messages: ModelMessage[]): ModelMessage[] {
   for (const msg of messages) {
@@ -45,7 +36,39 @@ function fixFilePartsForGateway(messages: ModelMessage[]): ModelMessage[] {
   return messages
 }
 
-export const maxDuration = 60
+/**
+ * Strip gateway-encrypted tool results from message history.
+ * Web search/fetch via gateway() produce encrypted_content blocks that the
+ * direct anthropic() provider cannot parse. When switching to direct API
+ * (for skills), we filter out these tool-result parts.
+ */
+function stripEncryptedToolResults(messages: ModelMessage[]): ModelMessage[] {
+  return messages.map((msg) => {
+    if (!Array.isArray(msg.content)) return msg
+    const filtered = msg.content.filter((part) => {
+      // Remove tool-result parts that reference gateway web tools
+      if (part.type === "tool-result") {
+        const toolName = (part as { toolName?: string }).toolName ?? ""
+        if (toolName === "web_search" || toolName === "web_fetch") return false
+      }
+      return true
+    })
+    // Also remove corresponding tool-call parts
+    const toolResultIds = new Set(
+      msg.content
+        .filter((p) => p.type === "tool-result" && ["web_search", "web_fetch"].includes((p as { toolName?: string }).toolName ?? ""))
+        .map((p) => (p as { toolCallId?: string }).toolCallId)
+    )
+    const cleaned = filtered.filter((part) => {
+      if (part.type === "tool-call" && toolResultIds.has((part as { toolCallId?: string }).toolCallId)) return false
+      return true
+    })
+    if (cleaned.length === 0) return null
+    return { ...msg, content: cleaned }
+  }).filter((msg): msg is ModelMessage => msg !== null)
+}
+
+export const maxDuration = 120
 
 const ALLOWED_MIME_TYPES = new Set(
   assistantConfig.upload.accept.split(",").map((t) => t.trim())
@@ -66,7 +89,6 @@ export async function POST(req: Request) {
     return rateLimitResponse(rateCheck.retryAfterMs)
   }
 
-  // Body-Size Check via Content-Length Header
   const contentLength = req.headers.get("content-length")
   if (contentLength && parseInt(contentLength, 10) > MAX_BODY_SIZE) {
     return new Response("Request too large", { status: 413 })
@@ -79,7 +101,6 @@ export async function POST(req: Request) {
     return new Response("Invalid request body", { status: 400 })
   }
 
-  // Fallback: Check parsed body size
   if (rawBody.length > MAX_BODY_SIZE) {
     return new Response("Request too large", { status: 413 })
   }
@@ -94,10 +115,14 @@ export async function POST(req: Request) {
   const parsed = parseBody(assistantChatBodySchema, raw)
   if (!parsed.success) return parsed.response
 
-  const { messages, expertSlug, thinking } = parsed.data
+  const { messages, expertSlug, thinking, format } = parsed.data
   const slug = expertSlug ?? "general"
 
-  // Input-Validierung: letzte User-Nachricht pruefen
+  // Format config from registry
+  const formats = getAvailableFormats()
+  const activeFormat = format ? formats.find((f) => f.id === format) : null
+  const needsSkill = activeFormat?.skillId != null
+
   const lastMessage = messages[messages.length - 1]
   if (lastMessage?.role === "user") {
     const textParts =
@@ -109,7 +134,6 @@ export async function POST(req: Request) {
       return new Response("Message too long", { status: 400 })
     }
 
-    // File-Part Validierung: nur erlaubte MIME-Types
     const fileParts = lastMessage.parts?.filter(
       (part: { type: string }) => part.type === "file"
     )
@@ -129,37 +153,63 @@ export async function POST(req: Request) {
     return new Response("Expert not found", { status: 404 })
   }
 
-  const modelMessages = fixFilePartsForGateway(await convertToModelMessages(messages))
+  let modelMessages = fixFilePartsForGateway(await convertToModelMessages(messages))
+
+  // When using direct anthropic() provider for skills, strip gateway-encrypted
+  // web tool results from previous turns to avoid "Invalid encrypted_content" errors
+  if (needsSkill) {
+    modelMessages = stripEncryptedToolResults(modelMessages)
+  }
+
+  // Build tools based on mode:
+  // - Skill requests use direct anthropic() provider, so web tools (which produce
+  //   gateway-encrypted search results) are incompatible. Only code_execution.
+  // - Normal requests use gateway() with web tools.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const tools: Record<string, any> = needsSkill
+    ? {
+        code_execution: anthropic.tools.codeExecution_20260120(),
+      }
+    : {
+        web_search: anthropic.tools.webSearch_20250305({ maxUses: 5 }),
+        web_fetch: anthropic.tools.webFetch_20250910({ maxUses: 3 }),
+      }
+
+  // Build provider options
+  function buildProviderOptions() {
+    if (!thinking && !needsSkill) return undefined
+    return {
+      anthropic: {
+        ...(thinking
+          ? { thinking: { type: "enabled" as const, budgetTokens: assistantConfig.thinkingBudget } }
+          : {}),
+        ...(needsSkill && activeFormat?.skillId
+          ? { container: { skills: [{ type: "custom" as const, skillId: activeFormat.skillId }] } }
+          : {}),
+      },
+    }
+  }
+
+  // Skills are tied to the user's Anthropic API key, so we must use
+  // the direct anthropic() provider instead of gateway() for skill requests.
+  const model = needsSkill
+    ? anthropic(assistantConfig.model.replace("anthropic/", ""))
+    : gateway(assistantConfig.model)
 
   const result = streamText({
-    model: gateway(assistantConfig.model),
+    model,
     system: systemPrompt,
     messages: modelMessages,
     maxOutputTokens: thinking
       ? assistantConfig.thinkingMaxTokens
-      : assistantConfig.maxTokens,
+      : activeFormat?.maxTokens ?? assistantConfig.maxTokens,
     ...(thinking ? {} : { temperature: assistantConfig.temperature }),
-    tools: {
-      web_search: anthropic.tools.webSearch_20250305({
-        maxUses: 5,
-      }),
-      web_fetch: anthropic.tools.webFetch_20250910({
-        maxUses: 3,
-      }),
-    },
-    providerOptions: thinking
-      ? {
-          anthropic: {
-            thinking: {
-              type: "enabled",
-              budgetTokens: assistantConfig.thinkingBudget,
-            },
-          },
-        }
-      : undefined,
+    tools,
+    providerOptions: buildProviderOptions(),
   })
 
   return result.toUIMessageStreamResponse({
     sendReasoning: thinking ?? false,
+    sendSources: true,
   })
 }

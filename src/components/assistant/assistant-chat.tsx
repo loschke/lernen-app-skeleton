@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useChat } from "@ai-sdk/react"
 import { DefaultChatTransport } from "ai"
-import { Plus, FileText, BrainCircuit, X } from "lucide-react"
+import { Plus, BrainCircuit, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -24,10 +24,17 @@ import {
   type PromptInputMessage,
 } from "@/components/ai-elements/prompt-input"
 import type { ExpertConfig } from "@/lib/assistant/types"
+import type { OutputFormat, ArtifactContentType } from "@/types/artifact"
 import { assistantConfig } from "@/config/assistants"
 import { ExpertPicker } from "./expert-picker"
+import { FormatPicker } from "./format-picker"
 import { ArtifactPanel } from "./artifact-panel"
-import { extractArtifactTitle } from "./artifact-utils"
+import {
+  extractArtifactTitle,
+  extractHtmlTitle,
+  extractCodeExecutionFileId,
+  fetchCodeExecutionFile,
+} from "./artifact-utils"
 import { AssistantMessages } from "./assistant-messages"
 import { AssistantSuggestions } from "./assistant-suggestions"
 import { UploadButton, AttachmentPreviews } from "./assistant-input-helpers"
@@ -39,14 +46,16 @@ interface ArtifactState {
   messageId: string
   title: string
   content: string
+  contentType: ArtifactContentType
   isOpen: boolean
 }
 
 interface AssistantChatProps {
   experts: ExpertConfig[]
+  availableFormats: OutputFormat[]
 }
 
-export function AssistantChat({ experts }: AssistantChatProps) {
+export function AssistantChat({ experts, availableFormats }: AssistantChatProps) {
   const [expertSlug, setExpertSlug] = useState<string>(
     assistantConfig.defaultExpert
   )
@@ -54,7 +63,7 @@ export function AssistantChat({ experts }: AssistantChatProps) {
   const [messageCount, setMessageCount] = useState(0)
   const [artifact, setArtifact] = useState<ArtifactState | null>(null)
 
-  const [canvasMode, setCanvasMode] = useState(false)
+  const [selectedFormat, setSelectedFormat] = useState<string | null>(null)
   const [thinkingMode, setThinkingMode] = useState(false)
 
   const [isDesktop, setIsDesktop] = useState(false)
@@ -68,7 +77,7 @@ export function AssistantChat({ experts }: AssistantChatProps) {
 
   // Per-turn tracking: index = turn number
   const [turnExperts, setTurnExperts] = useState<string[]>([])
-  const [turnCanvas, setTurnCanvas] = useState<boolean[]>([])
+  const [turnFormats, setTurnFormats] = useState<(string | null)[]>([])
   const [turnThinking, setTurnThinking] = useState<boolean[]>([])
 
   const currentExpert = experts.find((e) => e.slug === expertSlug) ?? experts[0]
@@ -80,6 +89,13 @@ export function AssistantChat({ experts }: AssistantChatProps) {
     for (const e of experts) map.set(e.slug, e)
     return map
   }, [experts])
+
+  // Stable map for quick format lookup by id
+  const formatsMap = useMemo(() => {
+    const map = new Map<string, OutputFormat>()
+    for (const f of availableFormats) map.set(f.id, f)
+    return map
+  }, [availableFormats])
 
   const transport = useMemo(
     () =>
@@ -108,19 +124,19 @@ export function AssistantChat({ experts }: AssistantChatProps) {
     setInput("")
     setArtifact(null)
     setTurnExperts([])
-    setTurnCanvas([])
+    setTurnFormats([])
     setTurnThinking([])
-    setCanvasMode(false)
+    setSelectedFormat(null)
     setThinkingMode(false)
     setExpertSlug(assistantConfig.defaultExpert)
   }, [setMessages])
 
-  // Ref to capture expertSlug at the moment of sending
+  // Refs to capture values at the moment of sending
   const expertSlugRef = useRef(expertSlug)
   expertSlugRef.current = expertSlug
 
-  const canvasModeRef = useRef(canvasMode)
-  canvasModeRef.current = canvasMode
+  const selectedFormatRef = useRef(selectedFormat)
+  selectedFormatRef.current = selectedFormat
 
   const thinkingModeRef = useRef(thinkingMode)
   thinkingModeRef.current = thinkingMode
@@ -128,15 +144,23 @@ export function AssistantChat({ experts }: AssistantChatProps) {
   const handleSuggestionSelect = useCallback(
     (text: string) => {
       const slug = expertSlugRef.current
-      const canvas = canvasModeRef.current
+      const format = selectedFormatRef.current
       const thinking = thinkingModeRef.current
       setMessageCount((prev) => prev + 1)
       setTurnExperts((prev) => [...prev, slug])
-      setTurnCanvas((prev) => [...prev, canvas])
+      setTurnFormats((prev) => [...prev, format])
       setTurnThinking((prev) => [...prev, thinking])
-      sendMessage({ text }, { body: { expertSlug: slug, thinking } })
+      sendMessage(
+        { text },
+        { body: { expertSlug: slug, thinking, format: format ?? undefined } }
+      )
+      // Auto-reset skill-based formats (one-shot)
+      if (format) {
+        const fc = availableFormats.find((f) => f.id === format)
+        if (fc?.skillId) setSelectedFormat(null)
+      }
     },
-    [sendMessage]
+    [sendMessage, availableFormats]
   )
 
   const handleSubmit = useCallback(
@@ -145,28 +169,37 @@ export function AssistantChat({ experts }: AssistantChatProps) {
       const hasFiles = message.files.length > 0
       if ((hasText || hasFiles) && messageCount < MAX_MESSAGES_PER_SESSION) {
         const slug = expertSlugRef.current
-        const canvas = canvasModeRef.current
+        const format = selectedFormatRef.current
         const thinking = thinkingModeRef.current
         setMessageCount((prev) => prev + 1)
         setTurnExperts((prev) => [...prev, slug])
-        setTurnCanvas((prev) => [...prev, canvas])
+        setTurnFormats((prev) => [...prev, format])
         setTurnThinking((prev) => [...prev, thinking])
         sendMessage(
           { text: message.text, files: message.files },
-          { body: { expertSlug: slug, thinking } }
+          { body: { expertSlug: slug, thinking, format: format ?? undefined } }
         )
         setInput("")
+        // Auto-reset skill-based formats (one-shot), keep non-skill formats sticky
+        if (format) {
+          const fc = availableFormats.find((f) => f.id === format)
+          if (fc?.skillId) setSelectedFormat(null)
+        }
       }
     },
-    [messageCount, sendMessage]
+    [messageCount, sendMessage, availableFormats]
   )
 
   const handleOpenArtifact = useCallback(
-    (messageId: string, content: string) => {
+    (messageId: string, content: string, contentType: ArtifactContentType = "markdown") => {
+      const title = contentType === "html"
+        ? extractHtmlTitle(content)
+        : extractArtifactTitle(content)
       setArtifact({
         messageId,
-        title: extractArtifactTitle(content),
+        title,
         content,
+        contentType,
         isOpen: true,
       })
     },
@@ -177,10 +210,14 @@ export function AssistantChat({ experts }: AssistantChatProps) {
     setArtifact((prev) => (prev ? { ...prev, isOpen: false } : null))
   }, [])
 
-  // Auto-open artifact panel when canvas mode is active for the current turn
+  // Auto-open artifact panel for markdown formats
   useEffect(() => {
     if (status !== "streaming") return
-    if (!turnCanvas[turnCanvas.length - 1]) return
+    const lastTurnFormat = turnFormats[turnFormats.length - 1]
+    if (!lastTurnFormat) return
+    const formatConfig = formatsMap.get(lastTurnFormat)
+    if (!formatConfig || formatConfig.contentType !== "markdown") return
+
     const lastMsg = messages[messages.length - 1]
     if (!lastMsg || lastMsg.role !== "assistant") return
 
@@ -196,10 +233,48 @@ export function AssistantChat({ experts }: AssistantChatProps) {
         messageId: lastMsg.id,
         title: extractArtifactTitle(textContent),
         content: textContent,
+        contentType: "markdown",
         isOpen: true,
       })
     }
-  }, [status, messages, turnCanvas, artifact])
+  }, [status, messages, turnFormats, formatsMap, artifact])
+
+  // Track which message IDs we've already fetched files for
+  const fetchedFileIdsRef = useRef(new Set<string>())
+
+  // Auto-open artifact panel for html formats (code execution file output)
+  useEffect(() => {
+    const lastTurnFormat = turnFormats[turnFormats.length - 1]
+    if (!lastTurnFormat) return
+    const formatConfig = formatsMap.get(lastTurnFormat)
+    if (!formatConfig || formatConfig.contentType !== "html") return
+
+    const lastMsg = messages[messages.length - 1]
+    if (!lastMsg || lastMsg.role !== "assistant") return
+
+    // Already opened for this message
+    if (artifact?.messageId === lastMsg.id && artifact?.contentType === "html") return
+
+    // Extract file_id from code execution tool results
+    const fileId = extractCodeExecutionFileId(lastMsg.parts)
+    if (!fileId) return
+
+    // Don't fetch twice for the same message
+    if (fetchedFileIdsRef.current.has(lastMsg.id)) return
+    fetchedFileIdsRef.current.add(lastMsg.id)
+
+    // Fetch file content from Anthropic Files API
+    fetchCodeExecutionFile(fileId).then((htmlContent) => {
+      if (!htmlContent) return
+      setArtifact({
+        messageId: lastMsg.id,
+        title: extractHtmlTitle(htmlContent),
+        content: htmlContent,
+        contentType: "html",
+        isOpen: true,
+      })
+    })
+  }, [messages, turnFormats, formatsMap, artifact])
 
   // Sync artifact content while panel is open (during and after streaming)
   useEffect(() => {
@@ -207,6 +282,10 @@ export function AssistantChat({ experts }: AssistantChatProps) {
     const msg = messages.find((m) => m.id === artifact.messageId)
     if (!msg) return
 
+    // HTML artifacts are fetched once via Files API, no streaming sync needed
+    if (artifact.contentType === "html") return
+
+    // For markdown artifacts, sync from text parts
     const textContent =
       msg.parts
         ?.filter((part) => part.type === "text")
@@ -277,9 +356,10 @@ export function AssistantChat({ experts }: AssistantChatProps) {
               <AssistantMessages
                 messages={messages}
                 turnExperts={turnExperts}
-                turnCanvas={turnCanvas}
+                turnFormats={turnFormats}
                 turnThinking={turnThinking}
                 expertsMap={expertsMap}
+                formatsMap={formatsMap}
                 currentExpert={currentExpert}
                 status={status}
                 activeArtifactMessageId={artifact?.isOpen ? artifact.messageId : null}
@@ -351,13 +431,11 @@ export function AssistantChat({ experts }: AssistantChatProps) {
                   />
                 </div>
                 <div className="flex items-center gap-1">
-                  <PromptInputButton
-                    tooltip={canvasMode ? "Dokument-Modus deaktivieren" : "Als Dokument ausgeben"}
-                    onClick={() => setCanvasMode((prev) => !prev)}
-                    className={canvasMode ? "bg-primary/10 text-primary" : ""}
-                  >
-                    <FileText className="size-4" />
-                  </PromptInputButton>
+                  <FormatPicker
+                    selectedFormat={selectedFormat}
+                    onSelect={setSelectedFormat}
+                    formats={availableFormats}
+                  />
                   <PromptInputSubmit
                     status={status}
                     onStop={stop}
@@ -376,6 +454,7 @@ export function AssistantChat({ experts }: AssistantChatProps) {
           <ArtifactPanel
             content={artifact.content}
             title={artifact.title}
+            contentType={artifact.contentType}
             isStreaming={
               status === "streaming" &&
               artifact.messageId === messages[messages.length - 1]?.id
@@ -393,6 +472,7 @@ export function AssistantChat({ experts }: AssistantChatProps) {
             <ArtifactPanel
               content={artifact.content}
               title={artifact.title}
+              contentType={artifact.contentType}
               isStreaming={
                 status === "streaming" &&
                 artifact.messageId === messages[messages.length - 1]?.id

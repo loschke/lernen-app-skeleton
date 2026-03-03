@@ -18,4 +18,7 @@ export const features = {
   storage: {
     enabled: !!process.env.R2_ACCESS_KEY_ID,
   },
+  carousel: {
+    enabled: !!process.env.CAROUSEL_SKILL_ID,
+  },
 } as const

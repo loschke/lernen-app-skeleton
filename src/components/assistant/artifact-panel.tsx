@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useState } from "react"
 import dynamic from "next/dynamic"
-import { X, Eye, Pencil, Copy, Download, Check, FileText, Printer } from "lucide-react"
+import { X, Eye, Pencil, Copy, Download, Check, FileText, Printer, Code } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -12,6 +12,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { MessageResponse } from "@/components/ai-elements/message"
+import type { ArtifactContentType } from "@/types/artifact"
+import { HtmlPreview } from "./html-preview"
 
 const ArtifactEditor = dynamic(
   () =>
@@ -24,6 +26,7 @@ const ArtifactEditor = dynamic(
 interface ArtifactPanelProps {
   content: string
   title: string
+  contentType: ArtifactContentType
   isStreaming: boolean
   onClose: () => void
 }
@@ -37,7 +40,7 @@ function sanitizeFilename(title: string): string {
   )
 }
 
-export function ArtifactPanel({ content, title, isStreaming, onClose }: ArtifactPanelProps) {
+export function ArtifactPanel({ content, title, contentType, isStreaming, onClose }: ArtifactPanelProps) {
   const [mode, setMode] = useState<"view" | "edit">("view")
   const [editContent, setEditContent] = useState(content)
   const [copied, setCopied] = useState(false)
@@ -50,20 +53,59 @@ export function ArtifactPanel({ content, title, isStreaming, onClose }: Artifact
     setTimeout(() => setCopied(false), 2000)
   }, [mode, editContent, content])
 
-  const handleDownloadMd = useCallback(() => {
+  const handleDownloadFile = useCallback(() => {
     const textToDownload = mode === "edit" ? editContent : content
-    const blob = new Blob([textToDownload], { type: "text/markdown" })
+    const isHtml = contentType === "html"
+    const blob = new Blob([textToDownload], {
+      type: isHtml ? "text/html" : "text/markdown",
+    })
     const url = URL.createObjectURL(blob)
     const link = document.createElement("a")
     link.href = url
-    link.download = `${sanitizeFilename(title)}.md`
+    link.download = `${sanitizeFilename(title)}.${isHtml ? "html" : "md"}`
     document.body.append(link)
     link.click()
     link.remove()
     URL.revokeObjectURL(url)
-  }, [mode, editContent, content, title])
+  }, [mode, editContent, content, title, contentType])
 
   const handleDownloadPdf = useCallback(() => {
+    if (contentType === "html") {
+      // For HTML content, print the HTML directly
+      const htmlToPrint = mode === "edit" ? editContent : content
+      const iframe = document.createElement("iframe")
+      iframe.style.position = "fixed"
+      iframe.style.left = "-9999px"
+      iframe.style.top = "0"
+      iframe.style.width = "0"
+      iframe.style.height = "0"
+      document.body.appendChild(iframe)
+
+      const iframeDoc = iframe.contentDocument ?? iframe.contentWindow?.document
+      if (!iframeDoc) {
+        iframe.remove()
+        return
+      }
+
+      iframeDoc.open()
+      iframeDoc.write(htmlToPrint)
+      iframeDoc.close()
+
+      iframe.onload = () => {
+        iframe.contentWindow?.print()
+        setTimeout(() => iframe.remove(), 1000)
+      }
+
+      setTimeout(() => {
+        if (iframe.parentNode) {
+          iframe.contentWindow?.print()
+          setTimeout(() => iframe.remove(), 1000)
+        }
+      }, 250)
+      return
+    }
+
+    // For markdown content, render as styled HTML for print
     let htmlContent: string
     if (viewRef.current) {
       htmlContent = viewRef.current.innerHTML
@@ -125,21 +167,18 @@ export function ArtifactPanel({ content, title, isStreaming, onClose }: Artifact
     iframeDoc.write(printDoc)
     iframeDoc.close()
 
-    // Wait for content to render, then trigger print
     iframe.onload = () => {
       iframe.contentWindow?.print()
-      // Clean up after print dialog closes
       setTimeout(() => iframe.remove(), 1000)
     }
 
-    // Fallback if onload doesn't fire (already loaded)
     setTimeout(() => {
       if (iframe.parentNode) {
         iframe.contentWindow?.print()
         setTimeout(() => iframe.remove(), 1000)
       }
     }, 250)
-  }, [mode, editContent, content, title])
+  }, [mode, editContent, content, title, contentType])
 
   const handleToggleMode = useCallback(() => {
     if (mode === "view") {
@@ -149,6 +188,8 @@ export function ArtifactPanel({ content, title, isStreaming, onClose }: Artifact
       setMode("view")
     }
   }, [mode, content])
+
+  const isHtml = contentType === "html"
 
   return (
     <div className="flex h-full w-full flex-col bg-background">
@@ -202,9 +243,13 @@ export function ArtifactPanel({ content, title, isStreaming, onClose }: Artifact
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={handleDownloadMd}>
-                <FileText className="size-3.5" />
-                Markdown (.md)
+              <DropdownMenuItem onClick={handleDownloadFile}>
+                {isHtml ? (
+                  <Code className="size-3.5" />
+                ) : (
+                  <FileText className="size-3.5" />
+                )}
+                {isHtml ? "HTML (.html)" : "Markdown (.md)"}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={handleDownloadPdf}>
                 <Printer className="size-3.5" />
@@ -228,13 +273,21 @@ export function ArtifactPanel({ content, title, isStreaming, onClose }: Artifact
       {/* Content */}
       <div className="flex-1 overflow-auto">
         {mode === "view" ? (
-          <div ref={viewRef} className="p-6">
-            <MessageResponse className="chat-prose">
-              {content}
-            </MessageResponse>
-          </div>
+          isHtml ? (
+            <HtmlPreview html={content} />
+          ) : (
+            <div ref={viewRef} className="p-6">
+              <MessageResponse className="chat-prose">
+                {content}
+              </MessageResponse>
+            </div>
+          )
         ) : (
-          <ArtifactEditor value={editContent} onChange={setEditContent} />
+          <ArtifactEditor
+            value={editContent}
+            onChange={setEditContent}
+            language={isHtml ? "html" : "markdown"}
+          />
         )}
       </div>
     </div>
