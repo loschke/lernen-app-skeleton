@@ -9,7 +9,7 @@ export function HtmlPreview({ html }: HtmlPreviewProps) {
     <div className="h-full w-full overflow-auto bg-neutral-900 p-4">
       <iframe
         srcDoc={html}
-        sandbox="allow-same-origin"
+        sandbox=""
         className="mx-auto w-full border-0"
         style={{ height: "100%", minHeight: "600px" }}
         title="Preview"
