@@ -74,6 +74,7 @@ export function ArtifactPanel({ content, title, contentType, isStreaming, onClos
       // For HTML content, print the HTML directly
       const htmlToPrint = mode === "edit" ? editContent : content
       const iframe = document.createElement("iframe")
+      iframe.setAttribute("sandbox", "allow-same-origin allow-modals")
       iframe.style.position = "fixed"
       iframe.style.left = "-9999px"
       iframe.style.top = "0"
@@ -150,6 +151,7 @@ export function ArtifactPanel({ content, title, contentType, isStreaming, onClos
 </head><body>${htmlContent}</body></html>`
 
     const iframe = document.createElement("iframe")
+      iframe.setAttribute("sandbox", "allow-same-origin allow-modals")
     iframe.style.position = "fixed"
     iframe.style.left = "-9999px"
     iframe.style.top = "0"
