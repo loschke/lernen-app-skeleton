@@ -44,7 +44,7 @@ export async function POST(req: Request) {
     })
     return Response.json(result)
   } catch (error) {
-    console.error("Web scrape error:", error instanceof Error ? error.message : "Unknown error")
+    console.error("[Web scrape error]", { error, userId: user.id, url })
     return new Response("Scraping fehlgeschlagen", { status: 500 })
   }
 }

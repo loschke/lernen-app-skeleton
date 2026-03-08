@@ -39,7 +39,7 @@ export async function POST(req: Request) {
     const result = await webBatchScrape({ urls, formats })
     return Response.json(result)
   } catch (error) {
-    console.error("Batch scrape error:", error instanceof Error ? error.message : "Unknown error")
+    console.error("[Batch scrape error]", { error, userId: user.id, urls })
     return new Response("Batch-Scraping fehlgeschlagen", { status: 500 })
   }
 }

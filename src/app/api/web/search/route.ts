@@ -43,7 +43,7 @@ export async function POST(req: Request) {
     })
     return Response.json(result)
   } catch (error) {
-    console.error("Web search error:", error instanceof Error ? error.message : "Unknown error")
+    console.error("[Web search error]", { error, userId: user.id, query })
     return new Response("Suche fehlgeschlagen", { status: 500 })
   }
 }

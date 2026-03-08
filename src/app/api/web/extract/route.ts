@@ -43,7 +43,7 @@ export async function POST(req: Request) {
     })
     return Response.json(result)
   } catch (error) {
-    console.error("Web extract error:", error instanceof Error ? error.message : "Unknown error")
+    console.error("[Web extract error]", { error, userId: user.id, urls })
     return new Response("Extraktion fehlgeschlagen", { status: 500 })
   }
 }

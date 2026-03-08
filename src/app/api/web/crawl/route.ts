@@ -55,7 +55,7 @@ export async function POST(req: Request) {
     })
     return Response.json({ jobId: result.id })
   } catch (error) {
-    console.error("Web crawl error:", error instanceof Error ? error.message : "Unknown error")
+    console.error("[Web crawl error]", { error, userId: user.id, url })
     return new Response("Crawl fehlgeschlagen", { status: 500 })
   }
 }
@@ -88,7 +88,7 @@ export async function GET(req: NextRequest) {
     const result = await webCrawlStatus(jobId)
     return Response.json(result)
   } catch (error) {
-    console.error("Crawl status error:", error instanceof Error ? error.message : "Unknown error")
+    console.error("[Crawl status error]", { error, userId: user.id, jobId })
     return new Response("Status-Abfrage fehlgeschlagen", { status: 500 })
   }
 }
