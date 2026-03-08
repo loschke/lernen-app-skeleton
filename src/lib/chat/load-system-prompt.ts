@@ -3,10 +3,19 @@ import path from "path"
 
 const SLUG_PATTERN = /^[a-z0-9-]+$/
 
+// In-memory cache for system prompts
+const cache = new Map<string, string>()
+
 export async function loadSystemPrompt(
   guidePath: string,
   moduleSlug?: string | null
 ): Promise<string> {
+  const cacheKey = `${guidePath}:${moduleSlug ?? ""}`
+
+  if (cache.has(cacheKey)) {
+    return cache.get(cacheKey)!
+  }
+
   const basePath = path.join(process.cwd(), "src/content/guides", guidePath)
 
   // Guide-Rolle + übergreifender Kontext (immer)
@@ -28,5 +37,9 @@ export async function loadSystemPrompt(
     }
   }
 
-  return [systemContent, moduleContent].filter(Boolean).join("\n\n---\n\n")
+  const result = [systemContent, moduleContent].filter(Boolean).join("\n\n---\n\n")
+
+  cache.set(cacheKey, result)
+
+  return result
 }
