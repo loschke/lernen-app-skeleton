@@ -38,7 +38,7 @@ export async function POST(req: Request) {
     if (error instanceof FileValidationError) {
       return new Response(error.message, { status: 400 })
     }
-    console.error("Upload error:", error instanceof Error ? error.message : "Unknown error")
+    console.error("[Upload error]", { error, userId: user.id })
     return new Response("Upload fehlgeschlagen", { status: 500 })
   }
 }
