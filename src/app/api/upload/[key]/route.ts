@@ -43,8 +43,8 @@ export async function GET(_req: Request, { params }: RouteParams) {
   try {
     const url = await getSignedDownloadUrl(safeKey)
     return Response.json({ url })
-  } catch {
-    console.error("Signed URL error")
+  } catch (error) {
+    console.error("Signed URL error:", error instanceof Error ? error.message : "Unknown error")
     return new Response("Datei nicht gefunden", { status: 404 })
   }
 }
@@ -73,8 +73,8 @@ export async function DELETE(_req: Request, { params }: RouteParams) {
   try {
     await deleteFile(safeKey)
     return new Response(null, { status: 204 })
-  } catch {
-    console.error("Delete error")
+  } catch (error) {
+    console.error("Delete error:", error instanceof Error ? error.message : "Unknown error")
     return new Response("Loeschen fehlgeschlagen", { status: 500 })
   }
 }

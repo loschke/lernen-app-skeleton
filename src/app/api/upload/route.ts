@@ -22,7 +22,8 @@ export async function POST(req: Request) {
   let formData: FormData
   try {
     formData = await req.formData()
-  } catch {
+  } catch (error) {
+    console.error("Form data parse error:", error instanceof Error ? error.message : "Unknown error")
     return new Response("Invalid form data", { status: 400 })
   }
 

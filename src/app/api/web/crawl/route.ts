@@ -34,7 +34,8 @@ export async function POST(req: Request) {
   let raw: unknown
   try {
     raw = await req.json()
-  } catch {
+  } catch (error) {
+    console.error("JSON parse error:", error instanceof Error ? error.message : "Unknown error")
     return new Response("Invalid JSON", { status: 400 })
   }
 
