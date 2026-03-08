@@ -24,11 +24,14 @@ export function proxy(request: NextRequest) {
   if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
     const origin = request.headers.get("origin")
     const baseUrl = process.env.LOGTO_BASE_URL
-    if (origin && baseUrl) {
-      const allowed = new URL(baseUrl).origin
-      if (origin !== allowed) {
-        return new NextResponse("Forbidden", { status: 403 })
-      }
+
+    if (!origin || !baseUrl) {
+      return new NextResponse("Forbidden", { status: 403 })
+    }
+
+    const allowed = new URL(baseUrl).origin
+    if (origin !== allowed) {
+      return new NextResponse("Forbidden", { status: 403 })
     }
   }
 
