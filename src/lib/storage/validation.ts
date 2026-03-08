@@ -3,7 +3,7 @@ import {
   BLOCKED_EXTENSIONS,
   DEFAULT_MAX_SIZE,
   type UploadOptions,
-} from "./types"
+} from "./types.ts"
 
 const SAFE_FILENAME_PATTERN = /^[a-zA-Z0-9._-]+$/
 
