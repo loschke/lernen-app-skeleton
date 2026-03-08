@@ -46,7 +46,7 @@ export async function POST(req: Request) {
   if (lastMessage?.role === "user") {
     const textParts = lastMessage.parts
       ?.filter((part: { type: string }) => part.type === "text")
-      .map((part: { text: string }) => part.text)
+      .map((part: { text?: string }) => part.text || "")
       .join("") ?? ""
     if (textParts.length > MAX_MESSAGE_LENGTH) {
       return new Response("Message too long", { status: 400 })
@@ -61,7 +61,7 @@ export async function POST(req: Request) {
   const result = streamText({
     model: gateway(chatConfig.model),
     system: systemPrompt,
-    messages: await convertToModelMessages(messages),
+    messages: await convertToModelMessages(messages as import("ai").Message[]),
     maxOutputTokens: chatConfig.maxTokens,
     temperature: chatConfig.temperature,
   })

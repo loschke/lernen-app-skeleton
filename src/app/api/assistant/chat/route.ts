@@ -128,7 +128,7 @@ export async function POST(req: Request) {
     const textParts =
       lastMessage.parts
         ?.filter((part: { type: string }) => part.type === "text")
-        .map((part: { text: string }) => part.text)
+        .map((part: { text?: string }) => part.text || "")
         .join("") ?? ""
     if (textParts.length > MAX_MESSAGE_LENGTH) {
       return new Response("Message too long", { status: 400 })
@@ -153,7 +153,7 @@ export async function POST(req: Request) {
     return new Response("Expert not found", { status: 404 })
   }
 
-  let modelMessages = fixFilePartsForGateway(await convertToModelMessages(messages))
+  let modelMessages = fixFilePartsForGateway(await convertToModelMessages(messages as import("ai").Message[]))
 
   // When using direct anthropic() provider for skills, strip gateway-encrypted
   // web tool results from previous turns to avoid "Invalid encrypted_content" errors
