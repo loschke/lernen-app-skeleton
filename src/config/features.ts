@@ -21,4 +21,7 @@ export const features = {
   carousel: {
     enabled: !!process.env.CAROUSEL_SKILL_ID,
   },
+  mcp: {
+    enabled: !!process.env.MCP_ENABLED,
+  },
 } as const

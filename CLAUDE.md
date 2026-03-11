@@ -423,6 +423,49 @@ User-Scope: Jeder User kann nur eigene Dateien unter `uploads/{userId}/` lesen u
 
 ---
 
+## MCP (Model Context Protocol)
+
+Die App ist MCP Client: Sie verbindet sich zu externen MCP-Servern (HTTP/SSE), entdeckt deren Tools, und reicht sie an `streamText()` weiter. MCP-Tools erscheinen neben den bestehenden (web_search, web_fetch, code_execution) im Assistant.
+
+### Aktivierung
+
+1. `MCP_ENABLED=true` in `.env.local` setzen
+2. Server in `src/config/mcp.ts` konfigurieren (Array `MCP_SERVERS`)
+3. Env-Var des jeweiligen Servers setzen (opt-in Gate)
+
+### Architektur
+
+- **Config:** `src/config/mcp.ts` — Server-Registry mit `MCPServerConfig` Interface
+- **Client:** `src/lib/mcp/index.ts` — `connectMCPServers()` verbindet parallel, merged Tools
+- **Integration:** `src/app/api/assistant/chat/route.ts` — MCP-Tools werden im Normal-Modus gemerged (nicht bei Skill-Requests)
+- **Feature-Flag:** `features.mcp.enabled` (opt-in via `MCP_ENABLED`)
+
+### Neuen MCP-Server hinzufuegen
+
+1. Eintrag in `MCP_SERVERS` Array in `src/config/mcp.ts`:
+   ```typescript
+   {
+     id: "myserver",           // Wird Tool-Prefix: myserver__toolname
+     name: "My MCP Server",
+     url: "${MY_SERVER_URL}",  // Env-Var Interpolation
+     envVar: "MY_SERVER_URL",  // Opt-in Gate
+     headers: { Authorization: "Bearer ${MY_SERVER_TOKEN}" },
+     experts: ["general"],     // Optional: nur fuer bestimmte Experten
+   }
+   ```
+2. Env-Vars in `.env.local` setzen
+3. Kein weiterer Code noetig — Tools werden automatisch entdeckt und in der bestehenden Tool-UI gerendert
+
+### Sicherheit
+
+- **Allowlist:** Nur Server aus `src/config/mcp.ts`, keine User-definierten URLs
+- **Secrets:** Headers nutzen `${VAR}` Syntax, nie hardcoded
+- **Tool-Prefixing:** `{serverId}__{toolName}` verhindert Namenskollisionen mit Built-in Tools
+- **Timeout:** 5s pro Server, langsame Server werden uebersprungen (graceful degradation)
+- **Server-seitig:** MCP-Connections laufen in der API-Route, kein CSP-Impact
+
+---
+
 ## Wiederverwendung (Skeleton-Workflow)
 
 Wenn eine neue App erstellt wird:
@@ -478,6 +521,7 @@ export const features = {
   mermaid: {   enabled: process.env.NEXT_PUBLIC_MERMAID_ENABLED !== "false" }, // Opt-out
   web: {       enabled: !!process.env.FIRECRAWL_API_KEY },                    // Opt-in
   storage: {   enabled: !!process.env.R2_ACCESS_KEY_ID },                     // Opt-in
+  mcp: {       enabled: !!process.env.MCP_ENABLED },                          // Opt-in
 } as const
 ```
 

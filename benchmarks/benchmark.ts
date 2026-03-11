@@ -1,4 +1,4 @@
-import { listExperts } from "../src/lib/assistant/list-experts.ts"
+import { listExperts } from "../src/lib/assistant/list-experts"
 
 async function run() {
   const start = performance.now()

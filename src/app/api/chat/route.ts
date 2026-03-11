@@ -61,7 +61,7 @@ export async function POST(req: Request) {
   const result = streamText({
     model: gateway(chatConfig.model),
     system: systemPrompt,
-    messages: await convertToModelMessages(messages as import("ai").Message[]),
+    messages: await convertToModelMessages(messages as import("ai").UIMessage[]),
     maxOutputTokens: chatConfig.maxTokens,
     temperature: chatConfig.temperature,
   })

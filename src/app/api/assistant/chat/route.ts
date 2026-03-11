@@ -5,8 +5,10 @@ import { anthropic } from "@ai-sdk/anthropic"
 import { getUser } from "@/lib/auth"
 import { features } from "@/config/features"
 import { getAvailableFormats } from "@/config/formats"
+import { getActiveMCPServers } from "@/config/mcp"
 import { assistantConfig } from "@/config/assistants"
 import { loadAssistantPrompt } from "@/lib/assistant/load-prompt"
+import { connectMCPServers } from "@/lib/mcp"
 import { MAX_MESSAGE_LENGTH, MAX_BODY_SIZE } from "@/lib/constants"
 import { checkRateLimit, RATE_LIMITS, rateLimitResponse } from "@/lib/rate-limit"
 import { assistantChatBodySchema, parseBody } from "@/lib/schemas"
@@ -153,7 +155,7 @@ export async function POST(req: Request) {
     return new Response("Expert not found", { status: 404 })
   }
 
-  let modelMessages = fixFilePartsForGateway(await convertToModelMessages(messages as import("ai").Message[]))
+  let modelMessages = fixFilePartsForGateway(await convertToModelMessages(messages as import("ai").UIMessage[]))
 
   // When using direct anthropic() provider for skills, strip gateway-encrypted
   // web tool results from previous turns to avoid "Invalid encrypted_content" errors
@@ -174,6 +176,16 @@ export async function POST(req: Request) {
         web_search: anthropic.tools.webSearch_20250305({ maxUses: 5 }),
         web_fetch: anthropic.tools.webFetch_20250910({ maxUses: 3 }),
       }
+
+  // MCP tools (only in normal mode, not skill mode)
+  let mcpHandle: { tools: Record<string, unknown>; close: () => Promise<void> } | null = null
+  if (features.mcp.enabled && !needsSkill) {
+    const servers = getActiveMCPServers(slug)
+    if (servers.length > 0) {
+      mcpHandle = await connectMCPServers(servers)
+      Object.assign(tools, mcpHandle.tools)
+    }
+  }
 
   // Build provider options
   function buildProviderOptions() {
@@ -206,6 +218,11 @@ export async function POST(req: Request) {
     ...(thinking ? {} : { temperature: assistantConfig.temperature }),
     tools,
     providerOptions: buildProviderOptions(),
+    onFinish: mcpHandle
+      ? async () => {
+          await mcpHandle!.close()
+        }
+      : undefined,
   })
 
   return result.toUIMessageStreamResponse({
